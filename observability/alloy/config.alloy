@@ -1,0 +1,53 @@
+// Grafana Alloy: collects container logs and ships them to Loki.
+// Keep LABELS low-cardinality (service, level). High-cardinality values such as
+// trace_id go into structured metadata, which Loki stores without indexing.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  // compose service name -> label "service"
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  // only collect our shop services
+  rule {
+    source_labels = ["service"]
+    regex         = "frontend|catalog|orders|postgres"
+    action        = "keep"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.containers.output
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.shop.receiver]
+}
+
+loki.process "shop" {
+  // Our services log JSON; pull out a few fields.
+  stage.json {
+    expressions = { level = "level", trace_id = "trace_id", msg = "msg" }
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  stage.structured_metadata {
+    values = { trace_id = "" }
+  }
+  stage.static_labels {
+    values = { env = "local" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -39,6 +39,11 @@ monitoring:
   enabled: false
   prometheusRelease: kps      # must match the kube-prometheus-stack release name
 
+# OpenTelemetry: where services send traces (OTLP/HTTP). Empty = tracing stays in-process only.
+tracing:
+  otlpEndpoint: ""            # e.g. http://otel-collector-opentelemetry-collector.monitoring:4318
+  samplerRatio: "1.0"         # head sampling in the app; the collector tail-samples further
+
 ingress:
   enabled: false
   className: alb

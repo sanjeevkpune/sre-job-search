@@ -1,0 +1,38 @@
+# Extra Grafana data sources for kube-prometheus-stack (sidecar loads ConfigMaps
+# labelled grafana_datasource=1). Same correlation settings as Docker Compose.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shop-datasources
+  namespace: monitoring
+  labels:
+    grafana_datasource: "1"
+data:
+  shop-datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki.monitoring:3100
+        jsonData:
+          derivedFields:
+            - name: TraceID
+              matcherType: label
+              matcherRegex: trace_id
+              datasourceUid: tempo
+              url: "$${__value.raw}"
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        url: http://tempo.monitoring:3200
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            filterByTraceID: true
+            spanStartTimeShift: "-5m"
+            spanEndTimeShift: "5m"
+          serviceMap:
+            datasourceUid: prometheus
+          nodeGraph:
+            enabled: true

@@ -91,7 +91,17 @@ class MetricsMiddleware(BaseHTTPMiddleware):
             elapsed = time.perf_counter() - start
             self.m.in_progress.labels(self.service).dec()
             self.m.requests.labels(self.service, request.method, route, status).inc()
-            self.m.latency.labels(self.service, request.method, route).observe(elapsed)
+            # Exemplar: attach the trace id to this latency sample. Grafana shows it as a dot
+            # on the latency graph that opens the exact slow trace in Tempo.
+            exemplar = None
+            try:
+                from .tracing import current_ids
+
+                trace_id, _ = current_ids()
+                exemplar = {"trace_id": trace_id} if trace_id else None
+            except ImportError:
+                pass
+            self.m.latency.labels(self.service, request.method, route).observe(elapsed, exemplar=exemplar)
 
 
 def instrument(app: FastAPI, service: str, version: str, metrics: Metrics | None = None) -> Metrics:
@@ -101,7 +111,13 @@ def instrument(app: FastAPI, service: str, version: str, metrics: Metrics | None
     app.add_middleware(MetricsMiddleware, service=service, metrics=metrics)
 
     @app.get("/metrics", include_in_schema=False)
-    def metrics_endpoint() -> Response:
+    def metrics_endpoint(request: Request) -> Response:
+        # Exemplars are only part of the OpenMetrics format; Prometheus asks for it in Accept.
+        if "application/openmetrics-text" in request.headers.get("accept", ""):
+            from prometheus_client.openmetrics.exposition import CONTENT_TYPE_LATEST as OM_TYPE
+            from prometheus_client.openmetrics.exposition import generate_latest as om_latest
+
+            return Response(om_latest(metrics.registry), media_type=OM_TYPE)
         return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
 
     return metrics

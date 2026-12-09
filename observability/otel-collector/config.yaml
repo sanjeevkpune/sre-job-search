@@ -1,0 +1,56 @@
+# OpenTelemetry Collector: one place that receives, processes and exports telemetry.
+# Apps send OTLP here; the collector forwards traces to Tempo. Swapping Tempo for
+# AWS X-Ray, Jaeger or a vendor is a config change here, not a code change in apps.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter:            # protects the collector from OOM under bursts (always first)
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch: {}                  # send in batches: fewer, bigger requests
+  resource:
+    attributes:
+      - { key: deployment.environment, value: local, action: upsert }
+  # Tail sampling: decide AFTER the whole trace is seen. Keep every error and every
+  # slow trace, and 25% of the rest. Head sampling (in the app) can't do this.
+  tail_sampling:
+    decision_wait: 5s
+    policies:
+      - name: errors
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: slow
+        type: latency
+        latency: { threshold_ms: 500 }
+      - name: sample-the-rest
+        type: probabilistic
+        probabilistic: { sampling_percentage: 25 }
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+  debug:
+    verbosity: basic
+
+extensions:
+  health_check: { endpoint: 0.0.0.0:13133 }
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, tail_sampling, batch]
+      exporters: [otlp/tempo]
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus: { host: 0.0.0.0, port: 8888 }

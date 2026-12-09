@@ -1,20 +1,39 @@
-# Observability add-on for the local shop. Start both files together:
+# Observability add-on for the local shop. Start both files together (make obs-up):
 #   docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.observability.yml up -d --build
-# Grafana http://localhost:3000 (admin/admin) · Prometheus http://localhost:9090 · Alertmanager http://localhost:9093
+# Grafana http://localhost:3000 (admin/admin) · Prometheus :9090 · Alertmanager :9093 · Tempo :3200 · Loki :3100
+#
+# Week 4 adds: OpenTelemetry Collector -> Tempo (traces), Alloy -> Loki (logs),
+# exemplars in Prometheus, and correlation between all three in Grafana.
+
+x-otel-env: &otel-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  DEPLOY_ENV: local
+  ADMIN_TOKEN: drill-token        # enables /admin/faults for drills (lab only)
+
 services:
+  # Point the shop services at the collector.
+  frontend:
+    environment: *otel-env
+  catalog:
+    environment: *otel-env
+  orders:
+    environment: *otel-env
+
   prometheus:
-    image: prom/prometheus:v3.7.3
+    image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=3d
-      - --web.enable-lifecycle          # POST /-/reload after editing rules
+      - --web.enable-lifecycle                 # POST /-/reload after editing rules
+      - --web.enable-remote-write-receiver     # Tempo's metrics generator writes service-graph metrics here
+      - --enable-feature=exemplar-storage      # keep trace ids attached to latency samples
     volumes:
       - ../../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../helm/sre-shop/files/prometheus:/etc/prometheus/rules:ro
     ports: ["9090:9090"]
 
   alertmanager:
-    image: prom/alertmanager:v0.29.0
+    image: prom/alertmanager:v0.35.1
     volumes:
       - ../../observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports: ["9093:9093"]
@@ -25,7 +44,7 @@ services:
     environment: { HTTP_PORT: 8080, LOG_IGNORE_PATH: /healthz }
 
   grafana:
-    image: grafana/grafana:12.2.1
+    image: grafana/grafana:13.2.8
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
       GF_AUTH_ANONYMOUS_ENABLED: "true"
@@ -34,10 +53,10 @@ services:
       - ../../observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ../helm/sre-shop/files/dashboards:/var/lib/grafana/dashboards:ro
     ports: ["3000:3000"]
-    depends_on: [prometheus]
+    depends_on: [prometheus, loki, tempo]
 
   postgres-exporter:
-    image: quay.io/prometheuscommunity/postgres-exporter:v0.18.1
+    image: prometheuscommunity/postgres-exporter:v0.21.1
     environment:
       DATA_SOURCE_NAME: postgresql://shop:shop-local-only@postgres:5432/orders?sslmode=disable
     depends_on: [postgres]
@@ -51,9 +70,48 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
 
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ../../observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports: ["4317:4317", "4318:4318"]     # so apps run outside Docker can send traces too
+    depends_on: [tempo]
+
+  tempo:
+    image: grafana/tempo:2.9.5
+    command: ["-config.file=/etc/tempo.yaml"]
+    user: "0"                             # lab: write to the named volume without chown
+    volumes:
+      - ../../observability/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports: ["3200:3200"]
+
+  loki:
+    image: grafana/loki:3.7.9
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    user: "0"
+    volumes:
+      - ../../observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    ports: ["3100:3100"]
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
+    volumes:
+      - ../../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports: ["12345:12345"]                # Alloy UI: pipeline graph and component health
+    depends_on: [loki]
+
   loadgen:
     image: python:3.12-slim
     profiles: ["load"]           # only starts with --profile load
     volumes: ["../../scripts/loadgen.py:/loadgen.py:ro"]
     command: ["python", "/loadgen.py", "--base", "http://frontend:8080", "--rps", "5", "--duration", "0"]
     depends_on: [frontend]
+
+volumes:
+  tempo-data:
+  loki-data:

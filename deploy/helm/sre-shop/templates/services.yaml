@@ -38,6 +38,14 @@ spec:
           env:
             - name: APP_VERSION
               value: {{ $.Values.global.imageTag | quote }}
+            - name: DEPLOY_ENV
+              value: {{ $.Release.Namespace | quote }}
+            {{- with $.Values.tracing.otlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ . | quote }}
+            - name: OTEL_TRACES_SAMPLER_RATIO
+              value: {{ $.Values.tracing.samplerRatio | quote }}
+            {{- end }}
             {{- range $k, $v := $svc.env }}
             - name: {{ $k }}
               value: {{ $v | quote }}

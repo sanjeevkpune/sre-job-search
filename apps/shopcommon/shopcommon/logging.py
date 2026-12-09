@@ -26,6 +26,15 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "msg": record.getMessage(),
         }
+        # Correlation: the same trace_id appears in Tempo, so logs <-> traces link up.
+        try:
+            from .tracing import current_ids
+
+            trace_id, span_id = current_ids()
+            if trace_id:
+                payload["trace_id"], payload["span_id"] = trace_id, span_id
+        except ImportError:  # tracing deps not installed
+            pass
         # Anything passed with logger.info("...", extra={...}) becomes a field.
         for key, value in record.__dict__.items():
             if key not in _RESERVED and not key.startswith("_"):

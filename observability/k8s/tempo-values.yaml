@@ -1,0 +1,17 @@
+# grafana/tempo chart (single binary) for the EKS lab.
+#   helm upgrade --install tempo grafana/tempo -n monitoring -f observability/k8s/tempo-values.yaml
+tempo:
+  retention: 48h
+  reportingEnabled: false
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://kps-prometheus.monitoring:9090/api/v1/write
+  receivers:
+    otlp:
+      protocols:
+        grpc: { endpoint: 0.0.0.0:4317 }
+        http: { endpoint: 0.0.0.0:4318 }
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+persistence:
+  enabled: false

@@ -7,16 +7,19 @@ import os
 from fastapi import FastAPI, HTTPException
 from prometheus_client import Counter, Gauge
 from pydantic import BaseModel, Field
+from shopcommon.faults import install_faults
 from shopcommon.health import health_router
 from shopcommon.logging import setup_logging
 from shopcommon.metrics import get_metrics, instrument
 from shopcommon.middleware import RequestLogMiddleware
+from shopcommon.tracing import instrument_fastapi, setup_tracing
 
 from .data import PRODUCTS
 
 SERVICE = "catalog"
 VERSION = os.getenv("APP_VERSION", "dev")
 log = setup_logging(SERVICE, os.getenv("LOG_LEVEL", "INFO"))
+tracer = setup_tracing(SERVICE, VERSION)
 
 # Business metrics: what the shop is doing, not just how the HTTP layer is doing.
 _registry = get_metrics().registry
@@ -40,6 +43,8 @@ def create_app() -> FastAPI:
     app.state.products = {p["id"]: copy.deepcopy(p) for p in PRODUCTS}
     app.add_middleware(RequestLogMiddleware)
     instrument(app, SERVICE, VERSION)
+    install_faults(app)
+    instrument_fastapi(app)
     app.include_router(health_router({"products_loaded": lambda: bool(app.state.products)}))
     for p in app.state.products.values():
         STOCK.labels(p["id"]).set(p["stock"])
@@ -61,6 +66,13 @@ def create_app() -> FastAPI:
 
     @app.post("/products/{product_id}/reserve", response_model=Product)
     def reserve(product_id: str, body: ReserveRequest) -> dict:
+        # A manual span with business attributes: searchable in Tempo (product.id = "p-101").
+        with tracer.start_as_current_span("catalog.reserve") as span:
+            span.set_attribute("product.id", product_id)
+            span.set_attribute("reserve.quantity", body.quantity)
+            return _reserve(product_id, body)
+
+    def _reserve(product_id: str, body: ReserveRequest) -> dict:
         product = app.state.products.get(product_id)
         if not product:
             RESERVATIONS.labels("not_found").inc()

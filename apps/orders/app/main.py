@@ -5,13 +5,16 @@ import os
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from opentelemetry import trace
 from prometheus_client import Counter
 from pydantic import BaseModel, Field
 from shopcommon.config import env, env_float
+from shopcommon.faults import install_faults
 from shopcommon.health import health_router
 from shopcommon.logging import setup_logging
 from shopcommon.metrics import get_metrics, instrument, track_dependency
 from shopcommon.middleware import RequestLogMiddleware
+from shopcommon.tracing import instrument_fastapi, instrument_sqlalchemy, setup_tracing
 
 from .catalog_client import CatalogClient, CatalogError, OutOfStock, ProductNotFound
 from .db import Order, db_ok, make_engine, make_session_factory
@@ -19,6 +22,7 @@ from .db import Order, db_ok, make_engine, make_session_factory
 SERVICE = "orders"
 VERSION = os.getenv("APP_VERSION", "dev")
 log = setup_logging(SERVICE, os.getenv("LOG_LEVEL", "INFO"))
+tracer = setup_tracing(SERVICE, VERSION)
 
 _registry = get_metrics().registry
 ORDERS = Counter("orders_total", "Orders by result", ["result"], registry=_registry)
@@ -39,12 +43,15 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
     catalog = catalog or CatalogClient(env("CATALOG_URL", "http://localhost:8001"), timeout=env_float("CATALOG_TIMEOUT_S", 2.0))
 
     engine = make_engine(database_url)
+    instrument_sqlalchemy(engine)  # one span per SQL statement
     session_factory = make_session_factory(engine)
 
     app = FastAPI(title="orders", version=VERSION)
     app.state.catalog = catalog
     app.add_middleware(RequestLogMiddleware)
     metrics = instrument(app, SERVICE, VERSION)
+    install_faults(app)
+    instrument_fastapi(app)
     # Readiness checks only what this service owns (its DB). If catalog is down,
     # orders stays Ready and returns a clean 503 per request instead of vanishing
     # from the load balancer.
@@ -59,6 +66,8 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
 
     @app.post("/orders", status_code=201)
     def place_order(body: OrderRequest, cat: CatalogClient = Depends(get_catalog)) -> dict:
+        span = trace.get_current_span()
+        span.set_attribute("order.item_count", len(body.items))
         lines, total = [], 0.0
         try:
             for item in body.items:
@@ -76,6 +85,8 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
             raise HTTPException(status_code=409, detail=f"out of stock: {exc}") from exc
         except CatalogError as exc:
             ORDERS.labels("dependency_failed").inc()
+            span.record_exception(exc)
+            span.set_status(trace.Status(trace.StatusCode.ERROR, "catalog unavailable"))
             log.error("catalog call failed", extra={"error": str(exc)})
             raise HTTPException(status_code=503, detail="catalog unavailable, please retry") from exc
 
@@ -85,6 +96,8 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
             session.commit()
         ORDERS.labels("placed").inc()
         REVENUE.inc(order.total)
+        span.set_attribute("order.id", order.id)
+        span.set_attribute("order.total", order.total)
         log.info("order placed", extra={"order_id": order.id, "total": order.total, "lines": len(lines)})
         return order.to_dict()
 

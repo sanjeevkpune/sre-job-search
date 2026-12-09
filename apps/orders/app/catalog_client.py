@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import httpx
 from shopcommon.metrics import Metrics, get_metrics, track_dependency
+from shopcommon.tracing import instrument_httpx
 
 
 class CatalogError(Exception):
@@ -25,6 +26,7 @@ class CatalogClient:
     def __init__(self, base_url: str, timeout: float = 2.0, transport: httpx.BaseTransport | None = None,
                  metrics: Metrics | None = None):
         self._client = httpx.Client(base_url=base_url, timeout=timeout, transport=transport)
+        instrument_httpx(self._client)  # child span per call + traceparent header to catalog
         self._metrics = metrics or get_metrics()
 
     def _request(self, method: str, path: str, **kwargs) -> httpx.Response:

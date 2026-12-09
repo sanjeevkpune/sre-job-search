@@ -9,15 +9,18 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from shopcommon.config import env, env_float
+from shopcommon.faults import install_faults
 from shopcommon.health import health_router
 from shopcommon.logging import setup_logging
 from shopcommon.metrics import instrument, track_dependency
 from shopcommon.middleware import RequestLogMiddleware
+from shopcommon.tracing import instrument_fastapi, instrument_httpx, setup_tracing
 
 SERVICE = "frontend"
 VERSION = os.getenv("APP_VERSION", "dev")
 STATIC = Path(__file__).parent / "static"
 log = setup_logging(SERVICE, os.getenv("LOG_LEVEL", "INFO"))
+setup_tracing(SERVICE, VERSION)
 
 
 def create_app(catalog_url: str | None = None, orders_url: str | None = None, transport: httpx.BaseTransport | None = None) -> FastAPI:
@@ -27,9 +30,14 @@ def create_app(catalog_url: str | None = None, orders_url: str | None = None, tr
         "orders": httpx.Client(base_url=orders_url or env("ORDERS_URL", "http://localhost:8002"), timeout=timeout, transport=transport),
     }
 
+    for client in upstreams.values():
+        instrument_httpx(client)
+
     app = FastAPI(title="frontend", version=VERSION)
     app.add_middleware(RequestLogMiddleware)
     metrics = instrument(app, SERVICE, VERSION)
+    install_faults(app)
+    instrument_fastapi(app)
     app.include_router(health_router())
 
     def forward(name: str, method: str, path: str, request: Request, body: bytes | None = None):

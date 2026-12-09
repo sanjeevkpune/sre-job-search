@@ -8,7 +8,8 @@ CLUSTER     ?= sre-lab
 
 .PHONY: help tools bootstrap init plan up kubeconfig down cost hello hello-clean broken broken-clean kind-up kind-down fmt validate \
         test lint compose-up compose-down smoke addons argocd-app kind-images kind-deploy helm-lint \
-        obs-up obs-down load monitoring grafana dashboards rules-test
+        obs-up obs-down load monitoring grafana dashboards rules-test \
+        logging-tracing fault fault-clear
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -137,3 +138,22 @@ monitoring: ## Install kube-prometheus-stack on the cluster
 
 grafana: ## Port-forward Grafana from the cluster (http://localhost:3000, admin / admin-lab-only)
 	kubectl -n monitoring port-forward svc/kps-grafana 3000:80
+
+# ---------------------------------------------------------------- week 4: logs + traces
+logging-tracing: ## Install Loki, Tempo, OTel Collector and Alloy on the cluster
+	helm repo add grafana https://grafana.github.io/helm-charts >/dev/null
+	helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts >/dev/null
+	helm repo update >/dev/null
+	helm upgrade --install loki grafana/loki -n monitoring -f observability/k8s/loki-values.yaml --wait
+	helm upgrade --install tempo grafana/tempo -n monitoring -f observability/k8s/tempo-values.yaml --wait
+	helm upgrade --install otel-collector open-telemetry/opentelemetry-collector -n monitoring -f observability/k8s/otel-collector-values.yaml --wait
+	helm upgrade --install alloy grafana/alloy -n monitoring -f observability/k8s/alloy-values.yaml --wait
+	kubectl apply -f observability/k8s/grafana-datasources.yaml
+
+# Fault drills against the local compose stack (ADMIN_TOKEN=drill-token there).
+#   make fault SVC_PORT=8001 BODY='{"latency_ms":1500,"latency_rate":0.5}'
+fault: ## Inject a fault into a local service (SVC_PORT, BODY)
+	curl -s -X PUT localhost:$(SVC_PORT)/admin/faults -H "x-admin-token: drill-token" -H 'content-type: application/json' -d '$(BODY)'; echo
+
+fault-clear: ## Remove injected faults from all local services
+	@for p in 8080 8001 8002; do curl -s -X DELETE localhost:$$p/admin/faults -H "x-admin-token: drill-token" >/dev/null; done; echo cleared

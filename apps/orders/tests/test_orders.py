@@ -80,3 +80,21 @@ def test_metrics_count_dependency_failures():
     assert 'dependency_requests_total{dependency="catalog",outcome="ConnectError",service="orders"}' in body
     assert 'orders_total{result="dependency_failed"}' in body
     assert 'status="503"' in body
+
+
+def test_trace_context_is_propagated_to_catalog():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["traceparent"] = request.headers.get("traceparent")
+        return fake_catalog_handler(request)
+
+    make_client(handler).post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]})
+    assert seen["traceparent"] and seen["traceparent"].startswith("00-")
+
+
+def test_metrics_exemplars_in_openmetrics():
+    c = make_client()
+    c.post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]})
+    body = c.get("/metrics", headers={"accept": "application/openmetrics-text"}).text
+    assert '# {trace_id="' in body

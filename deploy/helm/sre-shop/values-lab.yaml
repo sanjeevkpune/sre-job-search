@@ -6,3 +6,5 @@ ingress:
   enabled: true
 monitoring:
   enabled: true
+tracing:
+  otlpEndpoint: http://otel-collector-opentelemetry-collector.monitoring:4318

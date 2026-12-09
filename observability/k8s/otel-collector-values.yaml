@@ -1,0 +1,32 @@
+# open-telemetry/opentelemetry-collector chart, deployment mode.
+#   helm upgrade --install otel-collector open-telemetry/opentelemetry-collector -n monitoring -f observability/k8s/otel-collector-values.yaml
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-contrib
+replicaCount: 1
+presets:
+  kubernetesAttributes:
+    enabled: true          # adds k8s.pod.name, k8s.namespace.name ... to every span
+config:
+  processors:
+    tail_sampling:
+      decision_wait: 5s
+      policies:
+        - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
+        - { name: slow, type: latency, latency: { threshold_ms: 500 } }
+        - { name: rest, type: probabilistic, probabilistic: { sampling_percentage: 25 } }
+  exporters:
+    otlp/tempo:
+      endpoint: tempo.monitoring:4317
+      tls: { insecure: true }
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, tail_sampling, batch]
+        exporters: [otlp/tempo]
+      metrics: null
+      logs: null
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 512Mi }

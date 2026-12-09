@@ -62,3 +62,39 @@ def test_business_metrics_track_reservations():
     body = c.get("/metrics").text
     assert 'catalog_reservations_total{outcome="reserved"}' in body
     assert 'catalog_stock_units{product_id="p-104"}' in body
+
+
+def test_injected_errors_and_admin_api(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "t0k")
+    c = client()
+    assert c.put("/admin/faults", json={"error_rate": 1.0}).status_code == 403  # no token
+    r = c.put("/admin/faults", json={"error_rate": 1.0, "route": "/products"}, headers={"x-admin-token": "t0k"})
+    assert r.status_code == 200
+    assert c.get("/products").status_code == 500          # matching route fails
+    assert c.get("/products/p-100").status_code == 200    # other routes unaffected
+    assert c.get("/healthz").status_code == 200           # probes never affected
+    c.delete("/admin/faults", headers={"x-admin-token": "t0k"})
+    assert c.get("/products").status_code == 200
+
+
+def test_injected_latency(monkeypatch):
+    import time
+
+    monkeypatch.setenv("FAULT_LATENCY_MS", "300")
+    c = client()
+    start = time.perf_counter()
+    c.get("/products")
+    assert time.perf_counter() - start >= 0.3
+
+
+def test_logs_carry_trace_id(caplog):
+    import logging
+
+    from shopcommon.logging import JsonFormatter
+
+    caplog.handler.setFormatter(JsonFormatter("catalog"))
+    with caplog.at_level(logging.INFO, logger="http"):
+        client().get("/products")
+    lines = [line for line in caplog.text.splitlines() if '"msg": "request"' in line]
+    # The request log line is written inside the server span, so it carries the trace id.
+    assert lines and '"trace_id": "' in lines[-1]
