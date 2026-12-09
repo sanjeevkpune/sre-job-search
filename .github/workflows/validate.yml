@@ -37,7 +37,13 @@ jobs:
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
           sudo mv kubeconform /usr/local/bin/
       - name: Validate manifests
-        run: kubeconform -strict -summary -ignore-filename-pattern 'kind-config' k8s/
+        # Karpenter NodePool/EC2NodeClass are CRDs: their schemas come from the
+        # community CRDs catalog; built-in kinds use the default schema location.
+        run: >-
+          kubeconform -strict -summary -ignore-filename-pattern 'kind-config'
+          -schema-location default
+          -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          k8s/
 
   slo:
     runs-on: ubuntu-latest
