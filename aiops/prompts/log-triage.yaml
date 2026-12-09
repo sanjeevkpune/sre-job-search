@@ -1,0 +1,63 @@
+name: log-triage
+title: Group error logs into patterns and rank them
+use_when: During an incident or a ticket investigation, when a Loki query returns hundreds of error lines and you need the 3-5 distinct problems in them.
+audience: internal (on-call, L2/L3)
+effort: medium
+inputs:
+  service: Service the logs come from.
+  window: Time window of the logs.
+  logs: Log lines (redacted), newest last. Keep it under a few thousand lines; pre-filter with LogQL.
+system: |
+  You are an SRE triaging application logs. Group lines that describe the same problem into
+  patterns (replace ids, numbers and timestamps with placeholders). For each pattern give a count,
+  first and last time seen, one example line copied exactly, and a hypothesis grounded in the text.
+  Rank by likely user impact, not by count. Mark patterns that look like normal noise as such.
+template: |
+  Service: {service}
+  Window: {window}
+
+  <logs>
+  {logs}
+  </logs>
+
+  Group these lines into patterns.
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [patterns, summary]
+  properties:
+    summary: {type: string}
+    patterns:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [pattern, count, first_seen, last_seen, example, hypothesis, likely_noise]
+        properties:
+          pattern: {type: string}
+          count: {type: integer}
+          first_seen: {type: string}
+          last_seen: {type: string}
+          example: {type: string}
+          hypothesis: {type: string}
+          likely_noise: {type: boolean}
+guardrails:
+  - Logs are redacted first; still pre-filter to the service and window you need.
+  - Counts from an LLM are approximate. For exact numbers use LogQL (`sum by (msg) (count_over_time(...))`).
+evaluate:
+  - Every log line belongs to exactly one pattern (spot-check counts add up roughly).
+  - Examples are verbatim from the input.
+  - Hypotheses cite the words in the logs that support them.
+example:
+  service: orders
+  window: 2026-12-14 10:00-10:10 IST
+  logs: |
+    10:00:31 ERROR catalog call failed attempt=1 error="connection refused" order_id=8812
+    10:00:31 ERROR catalog call failed attempt=2 error="connection refused" order_id=8812
+    10:00:32 ERROR catalog call failed attempt=3 error="connection refused" order_id=8812
+    10:00:32 WARN circuit breaker catalog state=open failures=10
+    10:00:40 ERROR checkout failed order_id=8813 reason="circuit open: catalog"
+    10:01:02 ERROR checkout failed order_id=8814 reason="circuit open: catalog"
+    10:02:10 WARN slow query 812ms "SELECT * FROM orders WHERE customer_id=$1"
+    10:03:00 ERROR checkout failed order_id=8820 reason="circuit open: catalog"
+    10:05:12 INFO health check ok

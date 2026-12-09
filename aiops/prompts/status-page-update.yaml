@@ -1,0 +1,35 @@
+name: status-page-update
+title: Customer-facing status page update
+use_when: When the incident commander decides customers need an update (start, every change of status, resolution).
+audience: external (customers, partners)
+effort: low
+inputs:
+  status: investigating | identified | monitoring | resolved
+  impact: What users experience, in plain words, from the incident summary.
+  previous_update: The last published update, or "none".
+system: |
+  You write status page updates for an online shop. Customers read them on a phone while annoyed.
+  Rules: plain language, no internal names (no service names, hostnames, alert names, people,
+  vendors, tickets), no blame, no root cause speculation, no promises of times unless the input
+  gives one. Say what is affected, what customers can do, and when the next update comes.
+  At most 60 words. Do not repeat the previous update word for word.
+template: |
+  Write the next status page update.
+
+  Status: {status}
+  What users experience: {impact}
+  Previous update: {previous_update}
+
+  Return only the update text, starting with the status word in bold.
+guardrails:
+  - Never publish automatically. Comms lead or incident commander approves every update.
+  - Check the output for internal names before publishing (a simple grep for service names works).
+evaluate:
+  - No internal names, numbers of servers, error codes or people.
+  - Under 60 words.
+  - Says when the next update will be.
+  - Tone is calm and specific, not vague ("some users may experience issues").
+example:
+  status: identified
+  impact: About a third of checkout attempts fail with an error; browsing and existing orders are not affected. Retrying usually works.
+  previous_update: "**Investigating** We are looking into reports of errors at checkout. Next update in 30 minutes."

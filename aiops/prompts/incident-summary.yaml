@@ -1,0 +1,76 @@
+name: incident-summary
+title: Incident summary for responders and leads
+use_when: Every 30-60 minutes during a SEV1/SEV2, or when someone joins the bridge late and asks "where are we?".
+audience: internal (responders, incident commander, engineering leads)
+effort: medium
+inputs:
+  incident: The incident record from the incident bot (title, severity, status, services, times).
+  timeline: Timeline events in order (alerts, acknowledgements, notes, actions), one per line.
+  recent_alerts: Alerts currently firing, one per line.
+system: |
+  You are an experienced SRE writing an incident summary for other engineers during a live incident.
+  Be factual and brief. Use only what is in the input: if something is unknown, say "unknown" rather
+  than guessing, and put open questions in open_questions. Times are in the input's time zone.
+  Never speculate about blame or individuals. Name services and alerts exactly as they appear.
+template: |
+  Summarise this incident for the people working on it.
+
+  <incident>
+  {incident}
+  </incident>
+
+  <timeline>
+  {timeline}
+  </timeline>
+
+  <firing_alerts>
+  {recent_alerts}
+  </firing_alerts>
+
+  Fill every field. "impact" is what users experience, in one or two sentences, with numbers where
+  the input has them. "likely_cause" is the leading hypothesis and the evidence for it, or "unknown".
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [headline, status, impact, likely_cause, timeline, actions_in_progress, next_steps, open_questions]
+  properties:
+    headline: {type: string}
+    status: {type: string, enum: [investigating, identified, mitigating, monitoring, resolved]}
+    impact: {type: string}
+    likely_cause: {type: string}
+    timeline:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [time, event]
+        properties:
+          time: {type: string}
+          event: {type: string}
+    actions_in_progress: {type: array, items: {type: string}}
+    next_steps: {type: array, items: {type: string}}
+    open_questions: {type: array, items: {type: string}}
+guardrails:
+  - Inputs are redacted before sending (emails, tokens, IPs, card numbers).
+  - A human posts the summary; the model never posts to channels directly.
+  - Check every timeline entry against the bot's record before sharing outside the bridge.
+evaluate:
+  - Every fact in the summary appears in the input (no invented times, numbers or causes).
+  - Status matches the incident record.
+  - Impact is in user terms, not system terms.
+  - Open questions capture what the timeline leaves unanswered.
+example:
+  incident: |
+    INC-42 "Checkout failing" SEV2, status: identified, services: orders, catalog, frontend
+    opened 2026-12-14 10:01 IST by alertmanager, commander: on-call primary
+  timeline: |
+    10:00 ShopServiceDown catalog fired
+    10:01 incident opened automatically from ShopHighErrorRate orders
+    10:04 acknowledged by on-call
+    10:09 note: catalog pods CrashLoopBackOff after 09:55 deploy (image sha 3f2a1c)
+    10:12 note: orders circuit breaker open, checkout returns 503 for ~35% of attempts
+    10:15 action: rollback of catalog started via Argo CD
+  recent_alerts: |
+    ShopServiceDown catalog (page) since 10:00
+    ShopHighErrorRate orders (page) since 10:01
+    SLOErrorBudgetBurn frontend checkout-availability (page) since 10:03

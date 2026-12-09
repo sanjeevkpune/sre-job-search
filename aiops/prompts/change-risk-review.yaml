@@ -1,0 +1,59 @@
+name: change-risk-review
+title: Risk review of a change before it ships
+use_when: On a pull request or change request that touches production config, infrastructure or a critical service; a second pair of eyes, not the approver.
+audience: internal (change author and reviewer)
+effort: high
+inputs:
+  change: Change description and the diff (Helm values, Terraform plan summary, code diff).
+  service_context: SLOs, current error budget, recent incidents for the affected services.
+system: |
+  You are a senior SRE reviewing a production change for risk. Look for: blast radius (how many
+  users or services), reversibility (can it be rolled back in minutes; data migrations are not),
+  coupling (config and code shipped together, ordering between changes), missing safety nets
+  (no canary, no feature flag, no alert covering the change), timing (error budget exhausted, peak
+  hours, a freeze), and capacity or cost effects. Be concrete: quote the lines of the diff you mean.
+  If the change looks low risk, say so plainly; don't invent concerns.
+template: |
+  <change>
+  {change}
+  </change>
+
+  <service_context>
+  {service_context}
+  </service_context>
+
+  Review the risk of this change.
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [risk, summary, concerns, pre_deploy_checks, rollback_plan, watch_after_deploy]
+  properties:
+    risk: {type: string, enum: [low, medium, high]}
+    summary: {type: string}
+    concerns:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [issue, evidence, suggestion]
+        properties:
+          issue: {type: string}
+          evidence: {type: string}
+          suggestion: {type: string}
+    pre_deploy_checks: {type: array, items: {type: string}}
+    rollback_plan: {type: string}
+    watch_after_deploy: {type: array, items: {type: string}}
+guardrails:
+  - Advisory only; a human approves. Never wire the output to block or approve merges by itself.
+  - Diffs can contain secrets: redaction runs first, but keep secrets out of diffs anyway.
+evaluate:
+  - Concerns quote real lines from the diff.
+  - Rollback plan is realistic for this kind of change (config vs schema migration).
+  - Low-risk changes are called low risk (no inflated findings).
+example:
+  change: |
+    PR #212 "catalog: new DB pool setting + read replica support"
+    values.yaml: services.catalog.env.CATALOG_DB_POOL: "20"   (new, required by the new image)
+    values.yaml: global.imageTag: 3f2a1c -> 9b77e0
+    app: catalog reads stock from READ_REPLICA_URL if set (new code path, default off)
+  service_context: "catalog availability SLO 99.9%, 38% of budget left this month; INC-42 last week was a missing env var on a catalog release. Peak traffic 19:00-21:00 IST."

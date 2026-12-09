@@ -1,0 +1,49 @@
+# Week 11: seasonal anomaly detection in plain PromQL (the "seasonal" detector from
+# aiops/anomaly.py, which won the benchmark in aiops/reports/anomaly-detection.md).
+#
+#   baseline = average of the same 5 minutes on the last 3 days      (knows the daily cycle)
+#   residual = now - baseline                                         (what is unusual right now)
+#   score    = (residual - its 12 h mean) / its 12 h std dev        (how unusual, in std devs)
+#
+# The std dev has a floor of 5% of the baseline, so a perfectly flat history doesn't turn a
+# tiny wobble into a huge score. Needs 3 days of history before it says anything.
+# Anomaly alerts are tickets ("have a look"), never pages: SLO burn rates page (week 5).
+groups:
+  - name: shop-anomaly.rules
+    interval: 1m
+    rules:
+      - record: service:http_requests:rate5m:baseline_3d
+        expr: |
+          (
+            service:http_requests:rate5m offset 1d
+            + service:http_requests:rate5m offset 2d
+            + service:http_requests:rate5m offset 3d
+          ) / 3
+      - record: service:http_requests:rate5m:residual
+        expr: service:http_requests:rate5m - service:http_requests:rate5m:baseline_3d
+      - record: service:http_requests:rate5m:anomaly_score
+        expr: |
+          (
+            service:http_requests:rate5m:residual
+            - avg_over_time(service:http_requests:rate5m:residual[12h])
+          )
+          /
+          (
+            (stddev_over_time(service:http_requests:rate5m:residual[12h]) > 0.05 * service:http_requests:rate5m:baseline_3d)
+            or 0.05 * service:http_requests:rate5m:baseline_3d
+          )
+
+  - name: shop-anomaly.alerts
+    rules:
+      - alert: ShopTrafficAnomaly
+        expr: |
+          abs(service:http_requests:rate5m:anomaly_score) > 4
+          and service:http_requests:rate5m:baseline_3d > 0.1
+        for: 10m
+        labels:
+          severity: ticket
+          team: shop
+        annotations:
+          summary: "{{ $labels.service }} traffic is far from the same time on the last 3 days (score above 4)"
+          description: "Unusual request rate for this time of day. Not necessarily bad: check for an outage upstream, a bot, a campaign, or a release."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopTrafficAnomaly.md"

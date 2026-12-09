@@ -1,0 +1,48 @@
+{"id": "E01", "text": "Can't get into my account, it says wrong password but I'm sure it's right", "label": "password-reset"}
+{"id": "E02", "text": "The reset link in your email says expired, I clicked it 2 minutes after getting it", "label": "password-reset"}
+{"id": "E03", "text": "Locked out after too many attempts, need help logging in urgently", "label": "password-reset"}
+{"id": "E04", "text": "I changed my phone and now the login code doesn't come", "label": "password-reset"}
+{"id": "E05", "text": "Ordered on Monday, it still says processing. When will it ship?", "label": "order-status-query"}
+{"id": "E06", "text": "Tracking number doesn't work on the courier site", "label": "order-status-query"}
+{"id": "E07", "text": "Where is my parcel? It was supposed to arrive yesterday", "label": "order-status-query"}
+{"id": "E08", "text": "Can you tell me the delivery date for order 55102", "label": "order-status-query"}
+{"id": "E09", "text": "Cancelled my order last week, no money back yet", "label": "refund-request"}
+{"id": "E10", "text": "I returned the shoes 10 days ago, refund amount is less than what I paid", "label": "refund-request"}
+{"id": "E11", "text": "Still waiting for my refund for the cancelled order, second email", "label": "refund-request"}
+{"id": "E12", "text": "Got a refund for one item but I returned two", "label": "refund-request"}
+{"id": "E13", "text": "Payment page shows error and my card was charged anyway, no order created", "label": "checkout-failed"}
+{"id": "E14", "text": "Clicking Place Order just spins forever then says something went wrong", "label": "checkout-failed"}
+{"id": "E15", "text": "Checkout keeps failing with error 503 for all our customers since 10am", "label": "checkout-failed"}
+{"id": "E16", "text": "charged twice?? tried to pay 3 times, error each time, no order in my account", "label": "checkout-failed"}
+{"id": "E17", "text": "The monthly sales export did not arrive this morning", "label": "report-export-failed"}
+{"id": "E18", "text": "Scheduled CSV export job failed overnight, finance needs it today", "label": "report-export-failed"}
+{"id": "E19", "text": "Export to Excel from the admin reports page gives an empty file", "label": "report-export-failed"}
+{"id": "E20", "text": "Weekly inventory report email never came, can someone rerun it", "label": "report-export-failed"}
+{"id": "E21", "text": "Product pages take 10 seconds to load today", "label": "product-page-slow"}
+{"id": "E22", "text": "Category page times out on mobile, search results are fine", "label": "product-page-slow"}
+{"id": "E23", "text": "Site is really sluggish when browsing shoes, images load slowly too", "label": "product-page-slow"}
+{"id": "E24", "text": "The product detail page is very slow since this morning's update", "label": "product-page-slow"}
+{"id": "E25", "text": "Website shows 12 in stock but the warehouse has none, customers are ordering", "label": "stock-mismatch"}
+{"id": "E26", "text": "We sold an item that was out of stock, now we have to cancel orders", "label": "stock-mismatch"}
+{"id": "E27", "text": "Inventory count on the site doesn't match what we received yesterday", "label": "stock-mismatch"}
+{"id": "E28", "text": "Item shows available but at checkout it says sold out", "label": "stock-mismatch"}
+{"id": "E29", "text": "ALERT: /var on batch-02 is 93% full", "label": "disk-full-batch-host"}
+{"id": "E30", "text": "Disk usage above 90% on the reporting batch server", "label": "disk-full-batch-host"}
+{"id": "E31", "text": "Batch job failed: no space left on device", "label": "disk-full-batch-host"}
+{"id": "E32", "text": "Volume nearly full on the ETL host, old logs piling up", "label": "disk-full-batch-host"}
+{"id": "E33", "text": "TLS certificate for api.shop.example expires in 9 days", "label": "certificate-expiring"}
+{"id": "E34", "text": "Monitoring warns the SSL cert on the partner endpoint is about to expire", "label": "certificate-expiring"}
+{"id": "E35", "text": "Browser shows certificate warning on the staging site", "label": "certificate-expiring"}
+{"id": "E36", "text": "Cert renewal reminder: shop.example certificate valid until 22 Dec", "label": "certificate-expiring"}
+{"id": "E37", "text": "Our integration gets HTTP 429 Too Many Requests since noon", "label": "api-rate-limited"}
+{"id": "E38", "text": "Partner API calls are being throttled, we need a higher limit for the sale", "label": "api-rate-limited"}
+{"id": "E39", "text": "Getting rate limit exceeded on the orders API, our sync is stuck", "label": "api-rate-limited"}
+{"id": "E40", "text": "API returns 'slow down' errors when we push the product feed", "label": "api-rate-limited"}
+{"id": "E41", "text": "New joiner needs read access to Grafana", "label": "access-request"}
+{"id": "E42", "text": "Please give me access to the AWS console for the lab account", "label": "access-request"}
+{"id": "E43", "text": "Can I get permissions for the admin reports page?", "label": "access-request"}
+{"id": "E44", "text": "Requesting VPN and Argo CD access for the new contractor", "label": "access-request"}
+{"id": "E45", "text": "How do I change my delivery address after ordering?", "label": "how-to-question"}
+{"id": "E46", "text": "How can I add a second card to my account", "label": "how-to-question"}
+{"id": "E47", "text": "Is it possible to gift wrap an order?", "label": "how-to-question"}
+{"id": "E48", "text": "How do I download my invoice for last month's order", "label": "how-to-question"}

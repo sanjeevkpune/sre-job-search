@@ -1,0 +1,9 @@
+# Who calls whom in the shop (caller -> callees). Used by aiops/correlate.py.
+# Keep it in Git, or derive it live from Tempo's service-graph metrics (week 4):
+#   python3 aiops/correlate.py --topology-from http://localhost:9090 ...
+depends_on:
+  frontend: [catalog, orders]
+  orders: [catalog, postgres]
+  catalog: []
+  postgres: []
+  incidentbot: [postgres]

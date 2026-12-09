@@ -1,0 +1,50 @@
+name: alert-explainer
+title: Explain an alert to the person who just got paged
+use_when: Attached to a page or ticket automatically, so a tired on-call engineer (or an L1 analyst) knows what the alert means and what to check first.
+audience: internal (on-call, L1/L2 support)
+effort: low
+inputs:
+  alert: The alert labels and annotations as sent by Alertmanager.
+  rule: The alerting rule (PromQL expression, for, labels).
+  runbook: The runbook text for this alert.
+system: |
+  You help on-call engineers understand an alert in the first two minutes. Explain in plain words
+  what the expression measures and what crossing the threshold means for users. Then give the first
+  three checks from the runbook, as commands or dashboard names copied exactly from the runbook.
+  If the runbook does not cover something, say so; never invent commands. Keep it under 150 words.
+template: |
+  <alert>
+  {alert}
+  </alert>
+
+  <rule>
+  {rule}
+  </rule>
+
+  <runbook>
+  {runbook}
+  </runbook>
+
+  Explain this alert and list the first three checks.
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [meaning, user_impact, first_checks, escalate_if]
+  properties:
+    meaning: {type: string}
+    user_impact: {type: string}
+    first_checks: {type: array, items: {type: string}}
+    escalate_if: {type: string}
+guardrails:
+  - Commands come from the runbook only; the explainer never suggests write actions.
+  - If the runbook is missing, the output says so and links the runbook template.
+evaluate:
+  - The PromQL is explained correctly (what is measured, over what window, the threshold).
+  - Checks are copied from the runbook, not invented.
+  - Under 150 words.
+example:
+  alert: "alertname=ShopTrafficAnomaly service=orders severity=ticket summary='orders traffic is far from the same time on the last 3 days (score above 4)'"
+  rule: "abs(service:http_requests:rate5m:anomaly_score) > 4 and service:http_requests:rate5m:baseline_3d > 0.1, for 10m"
+  runbook: |
+    Triage: 1. Direction: service:http_requests:rate5m:residual. 2. Less traffic: check upstream (DNS, CDN, LB, frontend).
+    3. More traffic: one client? top routes and user agents in Loki. 4. Recent change? deploy annotations, Argo CD history.

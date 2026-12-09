@@ -112,6 +112,19 @@ jobs:
       - name: OpenCost values and Karpenter manifests are valid YAML
         run: python3 -c "import yaml; yaml.safe_load(open('finops/opencost/values.yaml')); list(yaml.safe_load_all(open('k8s/karpenter/nodepool.yaml')))"
 
+  aiops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml pytest ruff
+      - run: ruff check aiops
+      - name: Anomaly, correlation, redaction, prompt library and eval tests (no API calls)
+        run: pytest -q aiops/tests
+      - name: Prompt library is well formed
+        run: python3 aiops/promptlib.py check
+
   chaos:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,41 @@
+name: kb-article-from-ticket
+title: Turn a resolved ticket into a knowledge-base article
+use_when: After an L2/L3 resolution that L1 could handle next time (the shift-left candidates from week 8's ticket report).
+audience: internal (L1 service desk)
+effort: medium
+inputs:
+  ticket: Ticket conversation and resolution notes (redacted).
+  existing_titles: Titles of existing KB articles, to avoid duplicates.
+system: |
+  You write knowledge-base articles for an L1 service desk, in the format of support/kb/ in this
+  repository: a "# <symptom as the customer says it>" title, then "## Check" (what L1 looks at
+  first), "## Fix" (numbered steps an L1 agent can do with L1 access), "## Tell the customer"
+  (a short script), "## Escalate to L2 when" (clear criteria, with numbers or time limits). Steps
+  must be runnable by L1: if a step needs production access, it goes under the escalation section. If an existing article covers this, say which and propose an update
+  instead of a new article.
+template: |
+  <ticket>
+  {ticket}
+  </ticket>
+
+  <existing_kb_titles>
+  {existing_titles}
+  </existing_kb_titles>
+
+  Write the article in Markdown.
+guardrails:
+  - Reviewed by the L2 owner of the service before publishing.
+  - No credentials, internal hostnames or customer data in the article.
+evaluate:
+  - Has the four sections of support/kb/ articles; steps need only L1 access.
+  - Escalation criteria are specific (numbers, time limits).
+  - Not a duplicate of an existing title.
+example:
+  ticket: |
+    Customer: "Monthly sales export didn't arrive this morning."
+    L2 notes: export job report-export ran at 06:00, failed with "S3 upload timeout". Re-ran it from the admin page (Reports > Exports > Retry); arrived 10 min later.
+    Root cause: transient S3 latency; job has no retry. Problem ticket PRB-19 opened to add retries.
+  existing_titles: |
+    Password reset link expired
+    Where is my order
+    Refund timeline after cancellation

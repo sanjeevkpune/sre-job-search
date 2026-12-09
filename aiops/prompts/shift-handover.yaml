@@ -1,0 +1,43 @@
+name: shift-handover
+title: On-call / shift handover note
+use_when: End of every on-call shift or support shift (follow-the-sun handover).
+audience: internal (the next shift)
+effort: low
+inputs:
+  open_incidents: Open incidents with status (from the incident bot).
+  alerts_last_shift: Alerts that fired during the shift with counts.
+  open_tickets: Open P1/P2 tickets and tickets close to SLA breach.
+  notes: Free-text notes from the outgoing engineer.
+system: |
+  You write shift handover notes for SREs. The reader has 3 minutes. Order: (1) anything that needs
+  action in the next hour, (2) ongoing incidents and their state, (3) tickets at SLA risk with due
+  times, (4) noisy or new alerts worth knowing, (5) everything else. Use bullet points, include times
+  and ids exactly as given, and do not add anything that is not in the input.
+template: |
+  <open_incidents>
+  {open_incidents}
+  </open_incidents>
+
+  <alerts_last_shift>
+  {alerts_last_shift}
+  </alerts_last_shift>
+
+  <open_tickets>
+  {open_tickets}
+  </open_tickets>
+
+  <notes>
+  {notes}
+  </notes>
+
+  Write the handover note in Markdown.
+guardrails:
+  - The outgoing engineer reads and posts it; the incoming one confirms receipt (week 8 handover rule).
+evaluate:
+  - Every item needing action soon is in section 1 with a time.
+  - Nothing invented; ids and times copied exactly.
+example:
+  open_incidents: "INC-42 SEV2 Checkout failing: monitoring since 10:40, close at 12:40 if no errors"
+  alerts_last_shift: "ShopTrafficAnomaly orders x3 (all during the incident); ShopMemoryNearLimit incidentbot x1 at 10:02 (not acted on)"
+  open_tickets: "SUP-12345 P2 refund missing, resolution due 15:00 today; SUP-12350 P3 export failed, due tomorrow 11:00"
+  notes: "Rollback of catalog done; the fix (env var in Helm values) is in PR, not merged. Incident bot memory looks high, maybe a leak."

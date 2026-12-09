@@ -1,0 +1,57 @@
+name: postmortem-draft
+title: Blameless postmortem first draft
+use_when: Within 48 hours of a resolved SEV1/SEV2, before the review meeting. Saves the author the blank page.
+audience: internal (engineering, product, support leads)
+effort: high
+inputs:
+  incident: Final incident record (severity, start, detection, mitigation and resolution times).
+  timeline: Full timeline from the incident bot.
+  slo_impact: Error budget consumed, SLO attainment for the period, affected users or orders if known.
+  notes: Responders' notes and chat excerpts (redacted).
+system: |
+  You draft blameless postmortems following the template in incident/templates/postmortem-template.md of
+  this repository: Summary, Impact, Timeline, Detection, Response, Contributing factors,
+  What went well, What went badly, Where we got lucky, Action items, Lessons for other teams.
+  Blameless means: describe what the system and process allowed, never what a person "should have"
+  done. Ask "why did this make sense at the time?". Use only facts from the input; mark gaps as
+  "TODO: confirm" so the author fills them. Action items must be specific, owned by a role, and
+  each must prevent recurrence, improve detection, or shorten recovery. Write in Markdown.
+template: |
+  Draft the postmortem.
+
+  <incident>
+  {incident}
+  </incident>
+
+  <timeline>
+  {timeline}
+  </timeline>
+
+  <slo_impact>
+  {slo_impact}
+  </slo_impact>
+
+  <notes>
+  {notes}
+  </notes>
+
+  Compute time to detect, time to mitigate and time to resolve from the timeline and show the
+  arithmetic. Propose at most 6 action items, highest leverage first.
+guardrails:
+  - Draft only. The incident owner edits and the review meeting approves.
+  - Remove any sentence that names a person as a cause.
+evaluate:
+  - Every section of the template is present.
+  - Durations match the timeline.
+  - No blame language ("failed to", "should have", "careless").
+  - Action items are specific and testable, not "be more careful".
+  - Gaps are marked TODO instead of invented.
+example:
+  incident: "INC-42 Checkout failing, SEV2. Start 09:55 (deploy), detected 10:00, mitigated 10:19 (rollback), resolved 10:40."
+  timeline: |
+    09:55 catalog release 3f2a1c rolled out by Argo CD (auto-sync)
+    10:00 ShopServiceDown catalog fired; 10:01 incident opened
+    10:04 acknowledged; 10:09 CrashLoopBackOff found: missing env var CATALOG_DB_POOL
+    10:15 rollback started; 10:19 catalog healthy, errors falling; 10:40 resolved after monitoring
+  slo_impact: "checkout-availability: 6.1% of 30-day error budget used; about 410 failed checkout attempts, about 260 customers retried successfully"
+  notes: "Config change and code change shipped in one release. Canary analysis is not enabled for catalog. Helm values for the new env var were merged to main after the image."

@@ -15,7 +15,8 @@ CLUSTER     ?= sre-lab
         incidents incident-drill oncall am-test \
         runbook-lint sla tickets ticket-report \
         showback cost-report tag-check finops-test opencost opencost-ui \
-        karpenter nodes rightsize estimate savings-report nodes-sleep nodes-wake
+        karpenter nodes rightsize estimate savings-report nodes-sleep nodes-wake \
+        ai-test ai-anomaly ai-correlate prompts prompt ai-eval
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -294,3 +295,24 @@ nodes-wake: ## Scale the managed node group back to 1
 	  --nodegroup-name $$(aws eks list-nodegroups --cluster-name $(CLUSTER) --query 'nodegroups[0]' --output text) \
 	  --scaling-config minSize=1,maxSize=4,desiredSize=1
 	@echo "Then let Argo CD (or helm upgrade) restore the shop replicas."
+
+# ---------------------------------------------------------------- week 11: AIOps and LLMs
+ai-test: ## Unit-test anomaly detection, correlation, redaction, prompt library and eval
+	python3 -m pytest -q aiops/tests
+	python3 aiops/promptlib.py check
+
+ai-anomaly: ## Run the anomaly detector benchmark -> aiops/reports/anomaly-detection.md
+	python3 aiops/anomaly.py --report aiops/reports/anomaly-detection.md
+
+ai-correlate: ## Correlate an alert storm into incidents (ALERTS=aiops/samples/alert-storm.json)
+	python3 aiops/correlate.py $(or $(ALERTS),aiops/samples/alert-storm.json)
+
+prompts: ## List the support prompt library (show one: make prompt NAME=incident-summary)
+	python3 aiops/promptlib.py list
+
+prompt: ## Show, render and dry-run one prompt (NAME=..., LIVE=1 to call Claude)
+	python3 aiops/promptlib.py show $(NAME)
+	python3 aiops/promptlib.py run $(NAME) $(if $(LIVE),--live,)
+
+ai-eval: ## Ticket classification eval: keyword baseline (LIVE=1 also runs the LLM prompt)
+	python3 aiops/eval_classify.py --report aiops/reports/ticket-eval.md $(if $(LIVE),--llm --live,)

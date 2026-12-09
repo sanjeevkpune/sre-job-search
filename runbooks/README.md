@@ -17,6 +17,7 @@ how to **stop the bleeding**, not how to find the root cause.
 | _retired_ ShopHighErrorRate | (week 3-4) | [ShopHighErrorRate.md](ShopHighErrorRate.md) |
 | _retired_ ShopHighLatency | (week 3-4) | [ShopHighLatency.md](ShopHighLatency.md) |
 | ShopUnitCostRegression | ticket | [ShopUnitCostRegression.md](ShopUnitCostRegression.md) |
+| ShopTrafficAnomaly | ticket | [ShopTrafficAnomaly.md](ShopTrafficAnomaly.md) |
 | IncidentBotDown | page (fallback route) | [IncidentBotDown.md](IncidentBotDown.md) |
 | IncidentUnacknowledged | page (fallback route) | [playbook: escalation](../incident/playbook/incident-response-playbook.md#escalation) |
 

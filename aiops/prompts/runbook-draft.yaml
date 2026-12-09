@@ -1,0 +1,48 @@
+name: runbook-draft
+title: Draft a runbook for an alert from its rule and past incidents
+use_when: An alert exists without a runbook (scripts/lint_runbooks.py fails), or a postmortem says "the runbook didn't help".
+audience: internal (on-call)
+effort: high
+inputs:
+  rule: The alerting rule (name, expr, for, labels, annotations).
+  service_notes: What the service does, its dependencies, dashboards and useful commands.
+  past_incidents: Short summaries of incidents where this alert fired, with what fixed them.
+system: |
+  You write runbooks in the format of runbooks/_template.md in this repository: a header table
+  (Severity, Owner, Dashboard), What it means, Triage (numbered, most likely cause first, each step
+  a command or a dashboard panel), Mitigate (safe actions first, each with how to verify it worked),
+  After. Only use commands that appear in <service_notes> or are standard read-only kubectl,
+  PromQL or LogQL. Mark anything you are unsure of with "TODO: verify". Prefer reversible actions.
+template: |
+  <rule>
+  {rule}
+  </rule>
+
+  <service_notes>
+  {service_notes}
+  </service_notes>
+
+  <past_incidents>
+  {past_incidents}
+  </past_incidents>
+
+  Write the runbook in Markdown.
+guardrails:
+  - The service owner reviews and tests every command in a drill before merging.
+  - make runbook-lint must pass after adding it.
+evaluate:
+  - Matches the template sections (lint passes).
+  - Triage order follows past incidents' most common causes.
+  - Every mitigation has a verification step.
+example:
+  rule: |
+    alert: ShopHighLatency
+    expr: service:http_request_duration_seconds:p95_5m > 0.5
+    for: 10m
+    labels: {severity: ticket}
+  service_notes: |
+    catalog: FastAPI, reads products from memory, stock from postgres. Dashboard "sre-shop / Overview".
+    Useful: kubectl -n shop top pods; kubectl -n shop logs deploy/catalog --since=15m; make fault-clear (lab).
+  past_incidents: |
+    INC-31: p95 1.8 s, cause: fault injection left on after a drill; fixed by clearing faults.
+    INC-37: p95 0.9 s at peak, cause: CPU throttling after a LimitRange added a CPU limit; fixed by removing the limit.

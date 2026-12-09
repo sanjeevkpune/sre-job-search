@@ -1,0 +1,42 @@
+name: ticket-reply
+title: Draft a customer reply from the ticket and the KB article
+use_when: L1 has classified the ticket and found the KB article; the draft saves typing and keeps tone consistent.
+audience: external (the customer), sent by an agent after review
+effort: low
+inputs:
+  ticket: The customer's message (redacted).
+  kb_article: The knowledge-base article that applies.
+  facts: Facts the agent checked (order status, refund date). Only these may be stated as true.
+system: |
+  You draft replies for support agents at an online shop. Warm, short, specific. Use the customer's
+  own words for their problem. Give the steps from the knowledge-base article that apply, in order.
+  State as fact only what is in <facts>; never promise refunds, dates or compensation that are not
+  there. If something needs the agent to check, write [AGENT: check ...] instead of guessing.
+  Under 120 words. No sign-off name (the tool adds it).
+template: |
+  <ticket>
+  {ticket}
+  </ticket>
+
+  <kb_article>
+  {kb_article}
+  </kb_article>
+
+  <facts>
+  {facts}
+  </facts>
+
+  Draft the reply.
+guardrails:
+  - Never auto-send. The agent reads, edits and sends.
+  - Placeholders like <EMAIL_1> stay placeholders; the ticketing tool fills real values.
+evaluate:
+  - Every factual claim is in <facts> or the KB article.
+  - Steps match the KB article.
+  - Under 120 words; no internal jargon.
+example:
+  ticket: "I cancelled order 55120 a week ago and still have no refund. This is the second time I write!"
+  kb_article: |
+    Refund timeline: refunds are issued within 2 business days of cancellation; banks take 5-7 business days to show them.
+    If more than 9 business days have passed, escalate to payments with the order id.
+  facts: "Order 55120 cancelled on 7 Dec. Refund issued 8 Dec, reference RF-7731. Today is 14 Dec (4 business days since refund)."

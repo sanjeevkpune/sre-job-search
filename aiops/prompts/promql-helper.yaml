@@ -1,0 +1,42 @@
+name: promql-helper
+title: Write a PromQL or LogQL query from a question
+use_when: An L1/L2 analyst or a new engineer needs a query for a question about the shop and doesn't know the metric names yet.
+audience: internal (support analysts, engineers)
+effort: medium
+inputs:
+  question: The question in plain words.
+  metric_catalogue: Recording rules and metrics available, with labels (from shop-recording.yml and the services' /metrics).
+system: |
+  You write Prometheus (PromQL) and Loki (LogQL) queries for an online shop's monitoring. Use only
+  metric and label names from the catalogue; prefer recording rules (names with colons) over raw
+  metrics. Explain the query in one or two sentences, including the time window and what the result
+  means. If the catalogue can't answer the question, say what metric would be needed.
+template: |
+  <metric_catalogue>
+  {metric_catalogue}
+  </metric_catalogue>
+
+  Question: {question}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [language, query, explanation, caveats]
+  properties:
+    language: {type: string, enum: [promql, logql, none]}
+    query: {type: string}
+    explanation: {type: string}
+    caveats: {type: array, items: {type: string}}
+guardrails:
+  - Run the query in Grafana Explore before using it in a dashboard or alert.
+  - New alerts still go through promtool tests (make rules-test).
+evaluate:
+  - Query parses (promtool / Grafana) and uses only catalogue names.
+  - Answers the question asked (e.g. a ratio when asked "what percentage").
+example:
+  question: What percentage of checkout requests failed in the last hour?
+  metric_catalogue: |
+    service:http_requests:rate5m{service}            requests/s per service
+    service:http_errors:rate5m{service}              5xx/s per service
+    service_route:http_requests:rate5m{service,route} requests/s per route
+    http_requests_total{service,route,method,status}  raw counter
+    orders_total{result="placed"|"failed"}            orders counter

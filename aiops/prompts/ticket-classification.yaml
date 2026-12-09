@@ -1,0 +1,59 @@
+name: ticket-classification
+title: Classify and route a new support ticket
+use_when: On every new ticket, before a human picks it up. Fills category, priority suggestion and queue. Measured by aiops/eval_classify.py before it is trusted.
+audience: internal (service desk); the output feeds the ticketing tool
+effort: low
+inputs:
+  ticket: Ticket subject and body (redacted).
+  channel: portal | email | chat | phone | alert
+system: |
+  You triage support tickets for an online shop. Choose exactly one category from the list.
+  Categories (with what belongs there):
+  - password-reset: cannot log in, locked out, reset link problems
+  - order-status-query: where is my order, delivery date, tracking
+  - refund-request: refund missing or wrong after a cancellation or return
+  - checkout-failed: payment or order placement fails, money taken but no order
+  - report-export-failed: scheduled or manual report/export job failed
+  - product-page-slow: product or category pages slow or timing out
+  - stock-mismatch: stock shown differs from reality, oversold items
+  - disk-full-batch-host: disk or volume space alerts on hosts
+  - certificate-expiring: TLS certificate expiry warnings
+  - api-rate-limited: partner or API clients receiving 429 / throttled
+  - access-request: someone needs access to a tool or system
+  - how-to-question: how do I ... questions about using the shop
+  Priority: P1 = many users cannot buy now; P2 = a key feature is broken for some users;
+  P3 = one user or a workaround exists; P4 = question or request.
+  Queue: service-desk if a knowledge-base procedure exists (password-reset, order-status-query,
+  how-to-question, access-request, refund-request); otherwise app-support.
+  If the ticket fits no category well, pick the closest and set confidence below 0.5.
+template: |
+  Channel: {channel}
+
+  <ticket>
+  {ticket}
+  </ticket>
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [category, priority, queue, confidence, reason]
+  properties:
+    category:
+      type: string
+      enum: [password-reset, order-status-query, refund-request, checkout-failed, report-export-failed,
+             product-page-slow, stock-mismatch, disk-full-batch-host, certificate-expiring,
+             api-rate-limited, access-request, how-to-question]
+    priority: {type: string, enum: [P1, P2, P3, P4]}
+    queue: {type: string, enum: [service-desk, app-support]}
+    confidence: {type: number}
+    reason: {type: string}
+guardrails:
+  - Route only; never close or reply automatically from this prompt.
+  - Below confidence 0.5, send to the human triage queue instead of auto-routing.
+  - Priority is a suggestion; the service desk confirms P1/P2 (week 8 priority matrix).
+  - Re-run the eval (make ai-eval) after any change to the category list or the prompt.
+evaluate:
+  - Accuracy on aiops/evals/tickets.jsonl at least as good as the keyword baseline, per category.
+  - Never assigns P1 to a single-user problem.
+example:
+  ticket: "Subject: charged twice?? Body: I tried to pay 3 times, the page said error each time but my bank shows 2 payments of 1,499. No order in my account. <EMAIL_1>"
+  channel: email
