@@ -38,3 +38,15 @@ jobs:
           sudo mv kubeconform /usr/local/bin/
       - name: Validate manifests
         run: kubeconform -strict -summary -ignore-filename-pattern 'kind-config' k8s/
+
+  slo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml pytest
+      - name: Generated SLO rules are up to date
+        run: python3 slo/generate.py --check
+      - name: SLO unit tests
+        run: pytest -q slo/tests

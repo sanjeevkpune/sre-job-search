@@ -23,7 +23,7 @@ make help
 | 2 | `week-02` | Microservice shop, Docker, CI (GitHub Actions), GitOps (Argo CD) | a Git change deploys automatically | [docs/week-02](docs/week-02/README.md) |
 | 3 | `week-03` | Metrics: Prometheus, Grafana, RED/USE, alerting | shop health dashboard + first alerts | [docs/week-03](docs/week-03/README.md) |
 | 4 | `week-04` | Logs and traces: OpenTelemetry, Loki, Tempo, correlation | "how I found the failure in X minutes" | [docs/week-04](docs/week-04/README.md) |
-| 5 | `week-05` | SLIs, SLOs, error budgets, burn-rate alerts | SLO doc for 2 services + burn-rate alerts | `docs/week-05` |
+| 5 | `week-05` | SLIs, SLOs, error budgets, burn-rate alerts | SLO doc for 2 services + burn-rate alerts | [docs/week-05](docs/week-05/README.md) |
 | 6 | `week-06` | Resilience patterns and chaos engineering | chaos experiment report | `docs/week-06` |
 | 7 | `week-07` | Incident management, on-call, postmortems | incident response playbook | `docs/week-07` |
 | 8 | `week-08` | Production support operating model (ITIL, runbooks, automation) | support operating model | `docs/week-08` |

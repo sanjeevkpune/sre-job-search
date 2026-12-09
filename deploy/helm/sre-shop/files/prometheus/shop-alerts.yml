@@ -1,7 +1,8 @@
 # Symptom-based alerts for the shop. Each alert has:
 #   severity: page (wake someone up) | ticket (work hours) | info (dashboard only)
 #   a summary, a description with the current value, and a runbook link.
-# Week 5 replaces the error/latency alerts with SLO burn-rate alerts.
+# Week 5: error-rate and latency paging moved to SLO burn-rate alerts (shop-slo.yml,
+# generated from slo/specs). What stays here: availability, dependency and business alerts.
 groups:
   - name: shop-availability.alerts
     rules:
@@ -16,28 +17,6 @@ groups:
           summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
           description: "Prometheus cannot scrape {{ $labels.job }} on {{ $labels.instance }} for 2 minutes."
           runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopServiceDown.md"
-
-      - alert: ShopHighErrorRate
-        expr: service:http_errors:ratio_rate5m > 0.05 and service:http_requests:rate5m > 0.1
-        for: 5m
-        labels:
-          severity: page
-          team: shop
-        annotations:
-          summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests fail"
-          description: "More than 5% of {{ $labels.service }} requests returned 5xx for 5 minutes."
-          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopHighErrorRate.md"
-
-      - alert: ShopHighLatency
-        expr: service:http_request_duration_seconds:p95_5m > 0.5 and service:http_requests:rate5m > 0.1
-        for: 10m
-        labels:
-          severity: ticket
-          team: shop
-        annotations:
-          summary: "{{ $labels.service }}: p95 latency {{ $value | humanizeDuration }}"
-          description: "95th percentile latency of {{ $labels.service }} has been above 500 ms for 10 minutes."
-          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopHighLatency.md"
 
       - alert: ShopDependencyFailing
         expr: service_dependency:dependency_errors:ratio_rate5m > 0.10

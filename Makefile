@@ -9,7 +9,8 @@ CLUSTER     ?= sre-lab
 .PHONY: help tools bootstrap init plan up kubeconfig down cost hello hello-clean broken broken-clean kind-up kind-down fmt validate \
         test lint compose-up compose-down smoke addons argocd-app kind-images kind-deploy helm-lint \
         obs-up obs-down load monitoring grafana dashboards rules-test \
-        logging-tracing fault fault-clear
+        logging-tracing fault fault-clear \
+        slo slo-test budget
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -157,3 +158,15 @@ fault: ## Inject a fault into a local service (SVC_PORT, BODY)
 
 fault-clear: ## Remove injected faults from all local services
 	@for p in 8080 8001 8002; do curl -s -X DELETE localhost:$$p/admin/faults -H "x-admin-token: drill-token" >/dev/null; done; echo cleared
+
+# ---------------------------------------------------------------- week 5: SLOs
+slo: ## Regenerate SLO recording rules + burn-rate alerts from slo/specs
+	python3 slo/generate.py
+	python3 observability/grafana/build_dashboards.py
+
+slo-test: ## Unit-test the SLO generator and the burn-rate alerts
+	python3 -m pytest -q -p no:cacheprovider slo/tests
+	promtool test rules observability/prometheus/tests/slo.test.yml
+
+budget: ## Error budget maths, e.g. make budget SLO=99.9 ARGS="--burn 14.4"
+	python3 slo/budget.py $(or $(SLO),99.9) $(ARGS)

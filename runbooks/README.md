@@ -7,8 +7,7 @@ how to **stop the bleeding**, not how to find the root cause.
 | Alert | Severity | Runbook |
 |---|---|---|
 | ShopServiceDown | page | [ShopServiceDown.md](ShopServiceDown.md) |
-| ShopHighErrorRate | page | [ShopHighErrorRate.md](ShopHighErrorRate.md) |
-| ShopHighLatency | ticket | [ShopHighLatency.md](ShopHighLatency.md) |
+| SLOErrorBudgetBurn | page / ticket | [SLOBurnRate.md](SLOBurnRate.md) (replaces ShopHighErrorRate and ShopHighLatency in week 5) |
 | ShopDependencyFailing | ticket | [ShopDependencyFailing.md](ShopDependencyFailing.md) |
 | ShopNoOrdersDespiteTraffic | page | [ShopNoOrdersDespiteTraffic.md](ShopNoOrdersDespiteTraffic.md) |
 

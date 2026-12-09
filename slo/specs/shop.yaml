@@ -1,0 +1,45 @@
+# Service Level Objectives for sre-shop.
+# This file is the single source of truth. `make slo` generates Prometheus
+# recording rules + multi-window multi-burn-rate alerts from it.
+#
+# An SLI is always:  good events / valid events   (over a time window)
+# Queries below are PromQL *selectors* for counters; the generator wraps them in rate().
+
+window_days: 30          # rolling compliance window for every SLO in this file
+
+slos:
+  - name: shop-availability
+    service: frontend
+    owner: shop-team
+    description: >
+      Customers can browse and buy. Share of shop API calls that did not fail
+      on the server side (any 5xx, including dependency failures, is bad).
+    objective: 0.995       # 99.5% → error budget 0.5% ≈ 3h 36m of full outage per 30 days
+    sli:
+      type: ratio
+      # 4xx are the caller's fault (bad input, unknown product): they count as good.
+      total: http_requests_total{service="frontend", route=~"/api/.*"}
+      bad:   http_requests_total{service="frontend", route=~"/api/.*", status=~"5.."}
+
+  - name: shop-latency
+    service: frontend
+    owner: shop-team
+    description: >
+      Pages and API calls feel fast. Share of shop API calls answered within 300 ms.
+    objective: 0.99        # 99% of requests faster than 300 ms
+    sli:
+      type: latency
+      threshold_seconds: 0.3      # must be an exact histogram bucket boundary
+      histogram: http_request_duration_seconds{service="frontend", route=~"/api/.*"}
+
+  - name: checkout-availability
+    service: orders
+    owner: shop-team
+    description: >
+      Placing an order succeeds. Share of POST /orders that did not fail with 5xx.
+      Business-critical journey with its own, stricter objective.
+    objective: 0.999       # 99.9% → about 43 minutes of budget per 30 days
+    sli:
+      type: ratio
+      total: http_requests_total{service="orders", route="/orders", method="POST"}
+      bad:   http_requests_total{service="orders", route="/orders", method="POST", status=~"5.."}

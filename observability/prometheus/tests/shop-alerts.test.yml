@@ -7,39 +7,6 @@ rule_files:
 evaluation_interval: 30s
 
 tests:
-  - name: orders returning 10% errors pages after 5 minutes
-    interval: 30s
-    input_series:
-      # 10 req/s total: 9 OK + 1 error  (counters grow by rate*30s per sample)
-      - series: 'http_requests_total{service="orders",method="POST",route="/orders",status="201"}'
-        values: '0+270x30'
-      - series: 'http_requests_total{service="orders",method="POST",route="/orders",status="503"}'
-        values: '0+30x30'
-    alert_rule_test:
-      - eval_time: 4m
-        alertname: ShopHighErrorRate
-        exp_alerts: []                 # still pending (for: 5m)
-      - eval_time: 12m
-        alertname: ShopHighErrorRate
-        exp_alerts:
-          - exp_labels: { severity: page, team: shop, service: orders }
-            exp_annotations:
-              summary: "orders: 10% of requests fail"
-              description: "More than 5% of orders requests returned 5xx for 5 minutes."
-              runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopHighErrorRate.md"
-
-  - name: 1% errors does not page
-    interval: 30s
-    input_series:
-      - series: 'http_requests_total{service="catalog",method="GET",route="/products",status="200"}'
-        values: '0+297x30'
-      - series: 'http_requests_total{service="catalog",method="GET",route="/products",status="500"}'
-        values: '0+3x30'
-    alert_rule_test:
-      - eval_time: 14m
-        alertname: ShopHighErrorRate
-        exp_alerts: []
-
   - name: target down pages after 2 minutes
     interval: 30s
     input_series:

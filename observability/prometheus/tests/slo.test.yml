@@ -1,0 +1,59 @@
+# Unit tests for the generated SLO burn-rate alerts.
+#   promtool test rules observability/prometheus/tests/slo.test.yml
+rule_files:
+  - ../../../deploy/helm/sre-shop/files/prometheus/shop-slo.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: 10% frontend errors -> fast-burn page within minutes
+    interval: 1m
+    input_series:
+      # 10 req/s on an /api route: 9 OK, 1 failing (10% errors vs 0.5% budget = 20x burn)
+      - series: 'http_requests_total{service="frontend",method="GET",route="/api/products",status="200"}'
+        values: '0+540x90'
+      - series: 'http_requests_total{service="frontend",method="GET",route="/api/products",status="503"}'
+        values: '0+60x90'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SLOErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              team: shop-team
+              slo: shop-availability
+              service: frontend
+              objective: "0.995"
+              burn_rate: "14.4"
+              long_window: 1h
+            exp_annotations:
+              summary: "shop-availability: burning error budget 14.4x too fast (1h/5m windows)"
+              description: "Customers can browse and buy. Share of shop API calls that did not fail on the server side (any 5xx, including dependency failures, is bad). Error ratio over 1h is 10% (budget 0.500%). At this rate the 30-day budget is gone in 50 hours."
+              runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/SLOBurnRate.md"
+
+  - name: 0.3% errors stays inside the 99.5% budget -> no alert
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{service="frontend",method="GET",route="/api/products",status="200"}'
+        values: '0+598x200'
+      - series: 'http_requests_total{service="frontend",method="GET",route="/api/products",status="500"}'
+        values: '0+2x200'
+    alert_rule_test:
+      - eval_time: 190m
+        alertname: SLOErrorBudgetBurn
+        exp_alerts: []
+
+  - name: budget remaining is reported for dashboards
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{service="orders",method="POST",route="/orders",status="201"}'
+        values: '0+999x60'
+      - series: 'http_requests_total{service="orders",method="POST",route="/orders",status="503"}'
+        values: '0+1x60'
+    promql_expr_test:
+      # 0.1% errors against a 0.1% budget (99.9%) -> budget fully used -> remaining 0
+      - expr: round(slo:error_budget_remaining:ratio{slo="checkout-availability"}, 0.01)
+        eval_time: 50m
+        exp_samples:
+          - labels: '{slo="checkout-availability", service="orders", objective="0.999"}'
+            value: 0

@@ -153,9 +153,47 @@ def service_detail() -> dict:
     return dashboard("sre-shop-service", "sre-shop / Service detail", panels, [svc_var], ["sre-shop", "use"])
 
 
+def slo_dashboard() -> dict:
+    lay = Layout()
+    slo_var = {"name": "slo", "type": "query", "datasource": DS, "query": "label_values(slo:objective:ratio, slo)",
+               "refresh": 2, "includeAll": False, "current": {"text": "shop-availability", "value": "shop-availability"}}
+    s = '{slo="$slo"}'
+    panels = [
+        row(lay, "$slo"),
+        stat(lay, "Objective", f"slo:objective:ratio{s}", "percentunit", w=4),
+        stat(lay, "SLI (30d)", f"1 - slo:sli_error:ratio_rate30d{s}", "percentunit", w=5,
+             thresholds=[("red", None), ("green", 0.99)]),
+        stat(lay, "Error budget remaining (30d)", f"slo:error_budget_remaining:ratio{s}", "percentunit", w=5,
+             thresholds=[("red", None), ("orange", 0.25), ("green", 0.5)],
+             desc="1 = untouched, 0 = spent, below 0 = SLO breached. Below 25%: slow down risky changes."),
+        stat(lay, "Burn rate (1h)", f"slo:burn_rate:1h{s}", "short", w=5,
+             thresholds=[("green", None), ("orange", 1), ("red", 6)], desc="1 = spending exactly the budget. 14.4 pages."),
+        stat(lay, "Burn rate (6h)", f"slo:burn_rate:6h{s}", "short", w=5,
+             thresholds=[("green", None), ("orange", 1), ("red", 6)]),
+        row(lay, "History"),
+        timeseries(lay, "Error ratio by window", [
+            target(f"slo:sli_error:ratio_rate5m{s}", "5m", "A"),
+            target(f"slo:sli_error:ratio_rate1h{s}", "1h", "B"),
+            target(f"slo:sli_error:ratio_rate6h{s}", "6h", "C"),
+            target(f"slo:error_budget:ratio{s}", "budget (1x burn)", "D"),
+        ], "percentunit"),
+        timeseries(lay, "Error budget remaining", [target(f"slo:error_budget_remaining:ratio{s}", "remaining")], "percentunit",
+                   thresholds=[("red", None), ("orange", 0.25), ("green", 0.5)]),
+        timeseries(lay, "Burn rate", [target(f"slo:burn_rate:1h{s}", "1h", "A"), target(f"slo:burn_rate:6h{s}", "6h", "B")], "short",
+                   thresholds=[("green", None), ("orange", 6), ("red", 14.4)]),
+        {
+            "id": 99, "type": "table", "title": "All SLOs", "datasource": DS, "gridPos": lay.place(12, 8),
+            "targets": [{**target("slo:error_budget_remaining:ratio"), "format": "table", "instant": True}],
+            "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []},
+        },
+    ]
+    return dashboard("sre-shop-slo", "sre-shop / SLOs and error budgets", panels, [slo_var], ["sre-shop", "slo"])
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, dash in {"shop-overview.json": overview(), "shop-service-detail.json": service_detail()}.items():
+    dashboards = {"shop-overview.json": overview(), "shop-service-detail.json": service_detail(), "shop-slo.json": slo_dashboard()}
+    for name, dash in dashboards.items():
         (OUT / name).write_text(json.dumps(dash, indent=2) + "\n")
         print(f"wrote {OUT / name}")
 

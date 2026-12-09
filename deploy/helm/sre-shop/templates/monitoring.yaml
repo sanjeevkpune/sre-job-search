@@ -40,6 +40,16 @@ metadata:
 spec:
 {{ .Files.Get "files/prometheus/shop-alerts.yml" | indent 2 }}
 ---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sre-shop-slo
+  labels:
+    {{- include "sre-shop.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.prometheusRelease }}
+spec:
+{{ .Files.Get "files/prometheus/shop-slo.yml" | indent 2 }}
+---
 # Grafana's sidecar loads every ConfigMap labelled grafana_dashboard=1.
 apiVersion: v1
 kind: ConfigMap

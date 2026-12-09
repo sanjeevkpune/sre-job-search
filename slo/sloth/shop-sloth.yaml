@@ -1,0 +1,41 @@
+# The same SLOs written for Sloth (https://sloth.dev), a popular open-source SLO
+# generator, for comparison with our own slo/generate.py.
+#   sloth generate -i slo/sloth/shop-sloth.yaml
+# Sloth produces recording rules and multi-window multi-burn-rate alerts very
+# similar to ours. Pyrra and OpenSLO are other options you may meet in interviews.
+version: "prometheus/v1"
+service: "sre-shop"
+labels:
+  owner: "shop-team"
+slos:
+  - name: "shop-availability"
+    objective: 99.5
+    description: "Share of storefront API calls without a server error."
+    sli:
+      events:
+        error_query: sum(rate(http_requests_total{service="frontend",route=~"/api/.*",status=~"5.."}[{{.window}}]))
+        total_query: sum(rate(http_requests_total{service="frontend",route=~"/api/.*"}[{{.window}}]))
+    alerting:
+      name: ShopAvailabilityBudgetBurn
+      labels: { team: shop-team }
+      annotations:
+        runbook_url: https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/SLOBurnRate.md
+      page_alert:
+        labels: { severity: page }
+      ticket_alert:
+        labels: { severity: ticket }
+
+  - name: "checkout-availability"
+    objective: 99.9
+    description: "Share of POST /orders without a server error."
+    sli:
+      events:
+        error_query: sum(rate(http_requests_total{service="orders",route="/orders",method="POST",status=~"5.."}[{{.window}}]))
+        total_query: sum(rate(http_requests_total{service="orders",route="/orders",method="POST"}[{{.window}}]))
+    alerting:
+      name: CheckoutBudgetBurn
+      labels: { team: shop-team }
+      page_alert:
+        labels: { severity: page }
+      ticket_alert:
+        labels: { severity: ticket }

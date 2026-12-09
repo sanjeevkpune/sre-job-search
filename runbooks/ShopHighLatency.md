@@ -1,3 +1,5 @@
+> **Retired in week 5.** Replaced by SLO burn-rate alerts: see [SLOBurnRate.md](SLOBurnRate.md). Kept because the triage steps are still useful.
+
 # ShopHighLatency
 
 | | |
