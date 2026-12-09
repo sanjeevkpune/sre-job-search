@@ -5,9 +5,11 @@ import copy
 import os
 
 from fastapi import FastAPI, HTTPException
+from prometheus_client import Counter, Gauge
 from pydantic import BaseModel, Field
 from shopcommon.health import health_router
 from shopcommon.logging import setup_logging
+from shopcommon.metrics import get_metrics, instrument
 from shopcommon.middleware import RequestLogMiddleware
 
 from .data import PRODUCTS
@@ -15,6 +17,11 @@ from .data import PRODUCTS
 SERVICE = "catalog"
 VERSION = os.getenv("APP_VERSION", "dev")
 log = setup_logging(SERVICE, os.getenv("LOG_LEVEL", "INFO"))
+
+# Business metrics: what the shop is doing, not just how the HTTP layer is doing.
+_registry = get_metrics().registry
+STOCK = Gauge("catalog_stock_units", "Units in stock per product", ["product_id"], registry=_registry)
+RESERVATIONS = Counter("catalog_reservations_total", "Stock reservations by outcome", ["outcome"], registry=_registry)
 
 
 class Product(BaseModel):
@@ -32,7 +39,10 @@ def create_app() -> FastAPI:
     app = FastAPI(title="catalog", version=VERSION)
     app.state.products = {p["id"]: copy.deepcopy(p) for p in PRODUCTS}
     app.add_middleware(RequestLogMiddleware)
+    instrument(app, SERVICE, VERSION)
     app.include_router(health_router({"products_loaded": lambda: bool(app.state.products)}))
+    for p in app.state.products.values():
+        STOCK.labels(p["id"]).set(p["stock"])
 
     @app.get("/")
     def root() -> dict:
@@ -53,11 +63,15 @@ def create_app() -> FastAPI:
     def reserve(product_id: str, body: ReserveRequest) -> dict:
         product = app.state.products.get(product_id)
         if not product:
+            RESERVATIONS.labels("not_found").inc()
             raise HTTPException(status_code=404, detail="product not found")
         if product["stock"] < body.quantity:
+            RESERVATIONS.labels("out_of_stock").inc()
             log.warning("out of stock", extra={"product_id": product_id, "requested": body.quantity, "stock": product["stock"]})
             raise HTTPException(status_code=409, detail="insufficient stock")
         product["stock"] -= body.quantity
+        STOCK.labels(product_id).set(product["stock"])
+        RESERVATIONS.labels("reserved").inc()
         log.info("stock reserved", extra={"product_id": product_id, "quantity": body.quantity, "stock_left": product["stock"]})
         return product
 

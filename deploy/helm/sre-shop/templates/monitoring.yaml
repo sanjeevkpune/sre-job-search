@@ -1,0 +1,55 @@
+{{- if .Values.monitoring.enabled }}
+{{- range $name, $svc := .Values.services }}
+---
+# Tells the Prometheus Operator (kube-prometheus-stack) to scrape this service.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sre-shop.labels" $ | nindent 4 }}
+    release: {{ $.Values.monitoring.prometheusRelease }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+  jobLabel: app        # job label = service name, same as in Docker Compose
+{{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sre-shop-recording
+  labels:
+    {{- include "sre-shop.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.prometheusRelease }}
+spec:
+{{ .Files.Get "files/prometheus/shop-recording.yml" | indent 2 }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sre-shop-alerts
+  labels:
+    {{- include "sre-shop.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.prometheusRelease }}
+spec:
+{{ .Files.Get "files/prometheus/shop-alerts.yml" | indent 2 }}
+---
+# Grafana's sidecar loads every ConfigMap labelled grafana_dashboard=1.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sre-shop-dashboards
+  labels:
+    {{- include "sre-shop.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: sre-shop
+data:
+{{ (.Files.Glob "files/dashboards/*.json").AsConfig | indent 2 }}
+{{- end }}

@@ -1,9 +1,9 @@
 [project]
 name = "shopcommon"
-version = "0.2.0"
+version = "0.3.0"
 description = "Shared helpers for the sre-shop services (config, logging, health)."
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115"]
+dependencies = ["fastapi>=0.115", "prometheus-client>=0.21"]
 
 [build-system]
 requires = ["setuptools>=68"]

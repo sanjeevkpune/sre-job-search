@@ -43,3 +43,22 @@ def test_reserve_validates_quantity():
 def test_request_id_header_is_returned():
     r = client().get("/products", headers={"x-request-id": "abc123"})
     assert r.headers["x-request-id"] == "abc123"
+
+
+def test_metrics_use_route_templates_not_raw_paths():
+    c = client()
+    c.get("/products/p-100")
+    c.get("/products/does-not-exist")
+    body = c.get("/metrics").text
+    assert 'route="/products/{product_id}"' in body
+    assert "p-100\",service" not in body  # raw id must never become an HTTP label
+    assert "http_request_duration_seconds_bucket" in body
+    assert 'app_info{service="catalog"' in body
+
+
+def test_business_metrics_track_reservations():
+    c = client()
+    c.post("/products/p-104/reserve", json={"quantity": 1})
+    body = c.get("/metrics").text
+    assert 'catalog_reservations_total{outcome="reserved"}' in body
+    assert 'catalog_stock_units{product_id="p-104"}' in body

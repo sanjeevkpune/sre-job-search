@@ -1,0 +1,77 @@
+# Symptom-based alerts for the shop. Each alert has:
+#   severity: page (wake someone up) | ticket (work hours) | info (dashboard only)
+#   a summary, a description with the current value, and a runbook link.
+# Week 5 replaces the error/latency alerts with SLO burn-rate alerts.
+groups:
+  - name: shop-availability.alerts
+    rules:
+      - alert: ShopServiceDown
+        expr: up{job=~"frontend|catalog|orders"} == 0
+        for: 2m
+        labels:
+          severity: page
+          team: shop
+          service: "{{ $labels.job }}"   # so Alertmanager can inhibit this service's other alerts
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} on {{ $labels.instance }} for 2 minutes."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopServiceDown.md"
+
+      - alert: ShopHighErrorRate
+        expr: service:http_errors:ratio_rate5m > 0.05 and service:http_requests:rate5m > 0.1
+        for: 5m
+        labels:
+          severity: page
+          team: shop
+        annotations:
+          summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests fail"
+          description: "More than 5% of {{ $labels.service }} requests returned 5xx for 5 minutes."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopHighErrorRate.md"
+
+      - alert: ShopHighLatency
+        expr: service:http_request_duration_seconds:p95_5m > 0.5 and service:http_requests:rate5m > 0.1
+        for: 10m
+        labels:
+          severity: ticket
+          team: shop
+        annotations:
+          summary: "{{ $labels.service }}: p95 latency {{ $value | humanizeDuration }}"
+          description: "95th percentile latency of {{ $labels.service }} has been above 500 ms for 10 minutes."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopHighLatency.md"
+
+      - alert: ShopDependencyFailing
+        expr: service_dependency:dependency_errors:ratio_rate5m > 0.10
+        for: 5m
+        labels:
+          severity: ticket
+          team: shop
+        annotations:
+          summary: "{{ $labels.service }} -> {{ $labels.dependency }}: {{ $value | humanizePercentage }} of calls fail"
+          description: "Outbound calls from {{ $labels.service }} to {{ $labels.dependency }} are failing. Usually the dependency's own alert fires too: start there."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopDependencyFailing.md"
+
+  - name: shop-business.alerts
+    rules:
+      - alert: ShopNoOrdersDespiteTraffic
+        # Silent failure detector: people browse, nobody can buy.
+        expr: |
+          sum(rate(orders_total{result="placed"}[15m])) == 0
+          and sum(rate(http_requests_total{service="frontend"}[15m])) > 0.2
+        for: 10m
+        labels:
+          severity: page
+          team: shop
+        annotations:
+          summary: "No orders placed in 15 minutes although the shop has traffic"
+          description: "Frontend traffic is normal but zero orders succeeded. Check orders, catalog stock and Postgres."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopNoOrdersDespiteTraffic.md"
+
+      - alert: ShopProductOutOfStock
+        expr: catalog_stock_units == 0
+        for: 5m
+        labels:
+          severity: info
+          team: merchandising
+        annotations:
+          summary: "Product {{ $labels.product_id }} is out of stock"
+          description: "Not an outage. Routed to the business team, not on-call."

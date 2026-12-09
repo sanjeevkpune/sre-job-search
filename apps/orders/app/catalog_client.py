@@ -6,6 +6,7 @@ slow dependency turns into a full outage (threads pile up waiting forever).
 from __future__ import annotations
 
 import httpx
+from shopcommon.metrics import Metrics, get_metrics, track_dependency
 
 
 class CatalogError(Exception):
@@ -21,17 +22,22 @@ class OutOfStock(Exception):
 
 
 class CatalogClient:
-    def __init__(self, base_url: str, timeout: float = 2.0, transport: httpx.BaseTransport | None = None):
+    def __init__(self, base_url: str, timeout: float = 2.0, transport: httpx.BaseTransport | None = None,
+                 metrics: Metrics | None = None):
         self._client = httpx.Client(base_url=base_url, timeout=timeout, transport=transport)
+        self._metrics = metrics or get_metrics()
 
     def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
-        try:
-            resp = self._client.request(method, path, **kwargs)
-        except httpx.HTTPError as exc:  # timeouts, connection refused, DNS
-            raise CatalogError(f"catalog unreachable: {exc.__class__.__name__}") from exc
-        if resp.status_code >= 500:
-            raise CatalogError(f"catalog returned {resp.status_code}")
-        return resp
+        with track_dependency(self._metrics, "orders", "catalog") as call:
+            try:
+                resp = self._client.request(method, path, **kwargs)
+            except httpx.HTTPError as exc:  # timeouts, connection refused, DNS
+                call["outcome"] = type(exc).__name__
+                raise CatalogError(f"catalog unreachable: {exc.__class__.__name__}") from exc
+            if resp.status_code >= 500:
+                call["outcome"] = "http_5xx"
+                raise CatalogError(f"catalog returned {resp.status_code}")
+            return resp
 
     def get_product(self, product_id: str) -> dict:
         resp = self._request("GET", f"/products/{product_id}")

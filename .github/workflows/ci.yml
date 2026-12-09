@@ -55,7 +55,7 @@ jobs:
       - name: Validate rendered manifests
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
-          ./kubeconform -strict -summary rendered.yaml
+          ./kubeconform -strict -summary -ignore-missing-schemas rendered.yaml   # CRDs such as ServiceMonitor have no built-in schema
 
   build:
     needs: [test, helm]

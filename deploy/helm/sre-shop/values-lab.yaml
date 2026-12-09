@@ -4,3 +4,5 @@ global:
   imageTag: latest
 ingress:
   enabled: true
+monitoring:
+  enabled: true

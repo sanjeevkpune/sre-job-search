@@ -33,6 +33,12 @@ services:
       requests: { cpu: 50m, memory: 128Mi }
       limits: { memory: 256Mi }
 
+# Prometheus Operator objects (ServiceMonitor, PrometheusRule, dashboards ConfigMap).
+# Needs kube-prometheus-stack installed first (make monitoring).
+monitoring:
+  enabled: false
+  prometheusRelease: kps      # must match the kube-prometheus-stack release name
+
 ingress:
   enabled: false
   className: alb

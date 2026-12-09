@@ -71,3 +71,12 @@ def test_catalog_down_returns_503_not_500():
 
 def test_unknown_order_404():
     assert make_client().get("/orders/doesnotexist").status_code == 404
+
+
+def test_metrics_count_dependency_failures():
+    c = make_client(failing_handler)
+    c.post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]})
+    body = c.get("/metrics").text
+    assert 'dependency_requests_total{dependency="catalog",outcome="ConnectError",service="orders"}' in body
+    assert 'orders_total{result="dependency_failed"}' in body
+    assert 'status="503"' in body

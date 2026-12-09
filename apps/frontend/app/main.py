@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from shopcommon.config import env, env_float
 from shopcommon.health import health_router
 from shopcommon.logging import setup_logging
+from shopcommon.metrics import instrument, track_dependency
 from shopcommon.middleware import RequestLogMiddleware
 
 SERVICE = "frontend"
@@ -28,6 +29,7 @@ def create_app(catalog_url: str | None = None, orders_url: str | None = None, tr
 
     app = FastAPI(title="frontend", version=VERSION)
     app.add_middleware(RequestLogMiddleware)
+    metrics = instrument(app, SERVICE, VERSION)
     app.include_router(health_router())
 
     def forward(name: str, method: str, path: str, request: Request, body: bytes | None = None):
@@ -35,7 +37,10 @@ def create_app(catalog_url: str | None = None, orders_url: str | None = None, tr
         if body:
             headers["content-type"] = "application/json"
         try:
-            resp = upstreams[name].request(method, path, content=body, headers=headers, params=dict(request.query_params))
+            with track_dependency(metrics, SERVICE, name) as call:
+                resp = upstreams[name].request(method, path, content=body, headers=headers, params=dict(request.query_params))
+                if resp.status_code >= 500:
+                    call["outcome"] = "http_5xx"
         except httpx.HTTPError as exc:
             log.error("upstream call failed", extra={"upstream": name, "error": exc.__class__.__name__})
             return JSONResponse({"detail": f"{name} unavailable"}, status_code=503)

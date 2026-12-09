@@ -38,3 +38,10 @@ def test_upstream_down_gives_503():
     r = client(down).get("/api/products")
     assert r.status_code == 503
     assert r.json()["detail"] == "catalog unavailable"
+
+
+def test_metrics_endpoint_and_upstream_outcome():
+    c = client(down)
+    c.get("/api/products")
+    body = c.get("/metrics").text
+    assert 'dependency_requests_total{dependency="catalog",outcome="ConnectTimeout",service="frontend"}' in body

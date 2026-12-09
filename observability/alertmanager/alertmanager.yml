@@ -1,0 +1,40 @@
+# Alertmanager: groups, deduplicates, silences and routes alerts.
+# Local stack: every alert goes to "alert-sink", a container that prints what it
+# receives (docker compose logs -f alert-sink). Week 7 points this at the incident bot.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: default
+  group_by: [alertname, service]
+  group_wait: 30s          # wait to batch alerts that start together
+  group_interval: 5m       # how often to send updates for a group
+  repeat_interval: 4h      # re-notify if still firing
+  routes:
+    - matchers: [severity="page"]
+      receiver: oncall-page
+      repeat_interval: 1h
+    - matchers: [severity="ticket"]
+      receiver: oncall-ticket
+    - matchers: [severity="info"]
+      receiver: "null"
+
+inhibit_rules:
+  # If a service is down, don't also send its error-rate and latency alerts.
+  - source_matchers: [alertname="ShopServiceDown"]
+    target_matchers: [severity=~"page|ticket"]
+    equal: [service]
+
+receivers:
+  - name: "null"
+  - name: default
+    webhook_configs:
+      - url: http://alert-sink:8080/default
+  - name: oncall-page
+    webhook_configs:
+      - url: http://alert-sink:8080/page
+        send_resolved: true
+  - name: oncall-ticket
+    webhook_configs:
+      - url: http://alert-sink:8080/ticket
+        send_resolved: true

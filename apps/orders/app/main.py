@@ -5,10 +5,12 @@ import os
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from prometheus_client import Counter
 from pydantic import BaseModel, Field
 from shopcommon.config import env, env_float
 from shopcommon.health import health_router
 from shopcommon.logging import setup_logging
+from shopcommon.metrics import get_metrics, instrument, track_dependency
 from shopcommon.middleware import RequestLogMiddleware
 
 from .catalog_client import CatalogClient, CatalogError, OutOfStock, ProductNotFound
@@ -17,6 +19,10 @@ from .db import Order, db_ok, make_engine, make_session_factory
 SERVICE = "orders"
 VERSION = os.getenv("APP_VERSION", "dev")
 log = setup_logging(SERVICE, os.getenv("LOG_LEVEL", "INFO"))
+
+_registry = get_metrics().registry
+ORDERS = Counter("orders_total", "Orders by result", ["result"], registry=_registry)
+REVENUE = Counter("orders_revenue_total", "Sum of order totals (USD)", registry=_registry)
 
 
 class OrderItem(BaseModel):
@@ -38,6 +44,7 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
     app = FastAPI(title="orders", version=VERSION)
     app.state.catalog = catalog
     app.add_middleware(RequestLogMiddleware)
+    metrics = instrument(app, SERVICE, VERSION)
     # Readiness checks only what this service owns (its DB). If catalog is down,
     # orders stays Ready and returns a clean 503 per request instead of vanishing
     # from the load balancer.
@@ -62,17 +69,22 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
                 )
                 total += line_total
         except ProductNotFound as exc:
+            ORDERS.labels("unknown_product").inc()
             raise HTTPException(status_code=404, detail=f"unknown product {exc}") from exc
         except OutOfStock as exc:
+            ORDERS.labels("out_of_stock").inc()
             raise HTTPException(status_code=409, detail=f"out of stock: {exc}") from exc
         except CatalogError as exc:
+            ORDERS.labels("dependency_failed").inc()
             log.error("catalog call failed", extra={"error": str(exc)})
             raise HTTPException(status_code=503, detail="catalog unavailable, please retry") from exc
 
         order = Order(id=uuid.uuid4().hex[:12], items=lines, total=round(total, 2))
-        with session_factory() as session:
+        with track_dependency(metrics, SERVICE, "postgres"), session_factory() as session:
             session.add(order)
             session.commit()
+        ORDERS.labels("placed").inc()
+        REVENUE.inc(order.total)
         log.info("order placed", extra={"order_id": order.id, "total": order.total, "lines": len(lines)})
         return order.to_dict()
 

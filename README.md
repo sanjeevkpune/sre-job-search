@@ -21,7 +21,7 @@ make help
 |---|---|---|---|---|
 | 1 | `week-01` | AWS foundation, Terraform, VPC, EKS | cluster built and destroyed by code | [docs/week-01](docs/week-01/README.md) |
 | 2 | `week-02` | Microservice shop, Docker, CI (GitHub Actions), GitOps (Argo CD) | a Git change deploys automatically | [docs/week-02](docs/week-02/README.md) |
-| 3 | `week-03` | Metrics: Prometheus, Grafana, RED/USE, alerting | shop health dashboard + first alerts | `docs/week-03` |
+| 3 | `week-03` | Metrics: Prometheus, Grafana, RED/USE, alerting | shop health dashboard + first alerts | [docs/week-03](docs/week-03/README.md) |
 | 4 | `week-04` | Logs and traces: OpenTelemetry, Loki, Tempo, correlation | "how I found the failure in X minutes" | `docs/week-04` |
 | 5 | `week-05` | SLIs, SLOs, error budgets, burn-rate alerts | SLO doc for 2 services + burn-rate alerts | `docs/week-05` |
 | 6 | `week-06` | Resilience patterns and chaos engineering | chaos experiment report | `docs/week-06` |

@@ -7,7 +7,8 @@ REGION      ?= ap-south-1
 CLUSTER     ?= sre-lab
 
 .PHONY: help tools bootstrap init plan up kubeconfig down cost hello hello-clean broken broken-clean kind-up kind-down fmt validate \
-        test lint compose-up compose-down smoke addons argocd-app kind-images kind-deploy helm-lint
+        test lint compose-up compose-down smoke addons argocd-app kind-images kind-deploy helm-lint \
+        obs-up obs-down load monitoring grafana dashboards rules-test
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -107,3 +108,32 @@ kind-images: ## Build images and load them into kind
 kind-deploy: kind-images ## Deploy the shop to kind with Helm
 	helm upgrade --install sre-shop deploy/helm/sre-shop -n shop --create-namespace -f deploy/helm/sre-shop/values-kind.yaml --wait
 	@echo "kubectl -n shop port-forward svc/frontend 8080:80  ->  http://localhost:8080"
+
+# ---------------------------------------------------------------- week 3: metrics
+COMPOSE_OBS := docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.observability.yml
+
+obs-up: ## Local shop + Prometheus + Grafana + Alertmanager
+	$(COMPOSE_OBS) up -d --build
+	@echo "Grafana http://localhost:3000  Prometheus http://localhost:9090  Alertmanager http://localhost:9093"
+
+obs-down: ## Stop the local shop and observability stack
+	$(COMPOSE_OBS) --profile load down
+
+load: ## Generate traffic (RPS=5 DURATION=300 BASE=http://localhost:8080)
+	python3 scripts/loadgen.py --base $(or $(BASE),http://localhost:8080) --rps $(or $(RPS),5) --duration $(or $(DURATION),300)
+
+dashboards: ## Regenerate Grafana dashboard JSON from observability/grafana/build_dashboards.py
+	python3 observability/grafana/build_dashboards.py
+
+rules-test: ## Check and unit-test Prometheus rules (needs promtool)
+	promtool check rules deploy/helm/sre-shop/files/prometheus/*.yml
+	@for t in observability/prometheus/tests/*.test.yml; do promtool test rules $$t || exit 1; done
+
+monitoring: ## Install kube-prometheus-stack on the cluster
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null
+	helm repo update >/dev/null
+	helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring --create-namespace \
+	  -f observability/k8s/kube-prometheus-stack-values.yaml --wait --timeout 10m
+
+grafana: ## Port-forward Grafana from the cluster (http://localhost:3000, admin / admin-lab-only)
+	kubectl -n monitoring port-forward svc/kps-grafana 3000:80

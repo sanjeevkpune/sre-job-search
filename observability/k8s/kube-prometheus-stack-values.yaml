@@ -1,0 +1,59 @@
+# kube-prometheus-stack for the EKS lab: Prometheus Operator, Prometheus,
+# Alertmanager, Grafana, node-exporter, kube-state-metrics + default k8s alerts.
+#   make monitoring
+# Sized for a 2-node lab; production needs more retention, HA replicas and remote storage.
+fullnameOverride: kps
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    scrapeInterval: 30s
+    # Pick up ServiceMonitors/PrometheusRules from every namespace that carry release=kps.
+    serviceMonitorSelector:
+      matchLabels: { release: kps }
+    ruleSelector:
+      matchLabels: { release: kps }
+    resources:
+      requests: { cpu: 200m, memory: 1Gi }
+      limits: { memory: 2Gi }
+    # emptyDir storage: data is lost when the pod moves. Fine for a lab you destroy nightly.
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace, service]
+      routes:
+        - matchers: [alertname="Watchdog"]   # always-firing heartbeat: proves the pipeline works
+          receiver: "null"
+        - matchers: [severity=~"page|critical"]
+          receiver: "null"     # week 7 replaces this with the incident bot webhook
+    receivers:
+      - name: "null"
+
+grafana:
+  adminPassword: admin-lab-only
+  defaultDashboardsTimezone: browser
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+
+# EKS runs the control plane for you: these components cannot be scraped.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
