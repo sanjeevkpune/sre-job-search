@@ -1,0 +1,112 @@
+# CI/CD for the sre-shop services.
+#   every push / PR : lint + unit tests + Helm lint + Docker build
+#   push to main or week-* (when AWS_ROLE_ARN is set): push images to ECR, then
+#   bump the image tag in values-lab.yaml. Argo CD sees the commit and deploys it.
+name: ci
+
+on:
+  push:
+    paths: ["apps/**", "deploy/helm/**", ".github/workflows/ci.yml"]
+  pull_request:
+    paths: ["apps/**", "deploy/helm/**", ".github/workflows/ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ap-south-1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [catalog, orders, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -r apps/${{ matrix.service }}/requirements.txt pytest ruff
+          pip install -e apps/shopcommon
+      - name: Lint
+        run: ruff check apps/${{ matrix.service }} apps/shopcommon
+      - name: Unit tests
+        working-directory: apps/${{ matrix.service }}
+        run: pytest -q
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint and render the chart
+        run: |
+          helm lint deploy/helm/sre-shop -f deploy/helm/sre-shop/values-lab.yaml
+          helm template sre-shop deploy/helm/sre-shop -f deploy/helm/sre-shop/values-lab.yaml > rendered.yaml
+      - name: Validate rendered manifests
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          ./kubeconform -strict -summary rendered.yaml
+
+  build:
+    needs: [test, helm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write          # lets the job request a GitHub OIDC token for AWS
+    strategy:
+      matrix:
+        service: [catalog, orders, frontend]
+    env:
+      PUSH: ${{ github.event_name == 'push' && vars.AWS_ROLE_ARN != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/week-')) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        if: env.PUSH == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Log in to ECR
+        if: env.PUSH == 'true'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build (and push)
+        uses: docker/build-push-action@v6
+        with:
+          context: apps
+          file: apps/Dockerfile
+          build-args: |
+            SERVICE=${{ matrix.service }}
+            APP_VERSION=${{ github.sha }}
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.ecr.outputs.registry || 'local' }}/sre-shop/${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  gitops-bump:
+    # Updates the desired state in Git. Argo CD deploys it; CI never talks to the cluster.
+    needs: build
+    if: github.event_name == 'push' && vars.AWS_ROLE_ARN != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/week-'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set image tag
+        run: |
+          sed -i "s/^  imageTag: .*/  imageTag: \"${GITHUB_SHA}\"/" deploy/helm/sre-shop/values-lab.yaml
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: sre-shop ${GITHUB_SHA::7} [skip ci]" || echo "nothing to commit"
+          git push

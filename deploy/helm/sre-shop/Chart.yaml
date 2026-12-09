@@ -1,0 +1,6 @@
+apiVersion: v2
+name: sre-shop
+description: The sre-shop microservices (frontend, catalog, orders) plus a lab PostgreSQL.
+type: application
+version: 0.2.0
+appVersion: "week-02"

@@ -6,7 +6,8 @@ BOOT_DIR    := infra/bootstrap
 REGION      ?= ap-south-1
 CLUSTER     ?= sre-lab
 
-.PHONY: help tools bootstrap init plan up kubeconfig down cost hello hello-clean broken broken-clean kind-up kind-down fmt validate
+.PHONY: help tools bootstrap init plan up kubeconfig down cost hello hello-clean broken broken-clean kind-up kind-down fmt validate \
+        test lint compose-up compose-down smoke addons argocd-app kind-images kind-deploy helm-lint
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -33,6 +34,8 @@ kubeconfig: ## Point kubectl at the cluster
 
 down: ## Destroy everything in the lab stack (do this every evening)
 	-kubectl delete namespace hello --ignore-not-found --wait=true
+	-kubectl -n argocd delete application sre-shop --ignore-not-found --wait=true
+	-kubectl delete namespace shop --ignore-not-found --wait=true   # removes the ALB before the VPC goes
 	cd $(LAB_DIR) && terraform destroy -auto-approve
 
 cost: ## List anything still running that costs money by the hour
@@ -63,3 +66,44 @@ fmt: ## Format all Terraform
 validate: ## Validate Terraform without a backend
 	cd $(BOOT_DIR) && terraform init -backend=false -input=false >/dev/null && terraform validate
 	cd $(LAB_DIR) && terraform init -backend=false -input=false >/dev/null && terraform validate
+
+# ---------------------------------------------------------------- week 2: the shop
+SERVICES := catalog orders frontend
+VENV     ?= .venv
+
+$(VENV)/bin/python:
+	python3 -m venv $(VENV)
+	$(VENV)/bin/pip install -q pytest ruff -e apps/shopcommon $(foreach s,$(SERVICES),-r apps/$(s)/requirements.txt)
+
+lint: $(VENV)/bin/python ## Ruff lint all services
+	$(VENV)/bin/ruff check apps
+
+test: $(VENV)/bin/python ## Run unit tests for every service
+	@for s in $(SERVICES); do echo "== $$s"; (cd apps/$$s && $(abspath $(VENV))/bin/python -m pytest -q -p no:cacheprovider) || exit 1; done
+
+compose-up: ## Run the shop locally with Docker Compose (http://localhost:8080)
+	docker compose -f deploy/compose/docker-compose.yml up --build -d
+	@echo "Open http://localhost:8080"
+
+compose-down: ## Stop the local shop (add -v to wipe the database)
+	docker compose -f deploy/compose/docker-compose.yml down
+
+smoke: ## End-to-end smoke test (BASE=http://localhost:8080)
+	./scripts/smoke-test.sh $(BASE)
+
+helm-lint: ## Lint and render the Helm chart
+	helm lint deploy/helm/sre-shop -f deploy/helm/sre-shop/values-lab.yaml
+	helm template sre-shop deploy/helm/sre-shop -f deploy/helm/sre-shop/values-lab.yaml >/dev/null
+
+addons: ## Install AWS LB Controller + Argo CD on EKS
+	./scripts/install-addons.sh
+
+argocd-app: ## Register the sre-shop Argo CD Application
+	kubectl apply -f deploy/argocd/sre-shop-app.yaml
+
+kind-images: ## Build images and load them into kind
+	@for s in $(SERVICES); do docker build -q -f apps/Dockerfile --build-arg SERVICE=$$s -t sre-shop/$$s:local apps && kind load docker-image sre-shop/$$s:local --name sre-lab; done
+
+kind-deploy: kind-images ## Deploy the shop to kind with Helm
+	helm upgrade --install sre-shop deploy/helm/sre-shop -n shop --create-namespace -f deploy/helm/sre-shop/values-kind.yaml --wait
+	@echo "kubectl -n shop port-forward svc/frontend 8080:80  ->  http://localhost:8080"

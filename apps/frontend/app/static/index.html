@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sre-shop</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { margin-bottom: .2rem; } .muted { color: #666; font-size: .9rem; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    td, th { padding: .5rem; border-bottom: 1px solid #ddd; text-align: left; }
+    button { padding: .3rem .8rem; cursor: pointer; }
+    #msg { padding: .6rem; border-radius: 4px; display: none; }
+    .ok { background: #e6f4ea; display: block !important; } .err { background: #fce8e6; display: block !important; }
+  </style>
+</head>
+<body>
+  <h1>sre-shop</h1>
+  <p class="muted">A small microservice shop used as an SRE lab: frontend → catalog, orders → PostgreSQL.</p>
+  <div id="msg"></div>
+  <table>
+    <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+    <tbody id="products"></tbody>
+  </table>
+  <h3>Recent orders</h3>
+  <ul id="orders"></ul>
+<script>
+const msg = (text, cls) => { const m = document.getElementById('msg'); m.textContent = text; m.className = cls; };
+async function load() {
+  const r = await fetch('/api/products');
+  if (!r.ok) { msg('Catalog unavailable (' + r.status + ')', 'err'); return; }
+  const rows = (await r.json()).map(p =>
+    `<tr><td>${p.name}</td><td>$${p.price.toFixed(2)}</td><td>${p.stock}</td>
+     <td><button onclick="buy('${p.id}')">Buy</button></td></tr>`).join('');
+  document.getElementById('products').innerHTML = rows;
+  const o = await fetch('/api/orders');
+  if (o.ok) document.getElementById('orders').innerHTML =
+    (await o.json()).map(x => `<li>${x.id}: $${x.total.toFixed(2)} (${x.status})</li>`).join('');
+}
+async function buy(id) {
+  const r = await fetch('/api/orders', { method: 'POST', headers: {'content-type': 'application/json'},
+    body: JSON.stringify({ items: [{ product_id: id, quantity: 1 }] }) });
+  const body = await r.json();
+  r.ok ? msg('Order ' + body.id + ' placed', 'ok') : msg('Order failed: ' + (body.detail || r.status), 'err');
+  load();
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+# Local run of the whole shop: docker compose -f deploy/compose/docker-compose.yml up --build
+# Then open http://localhost:8080
+name: sre-shop
+
+x-service: &service
+  build:
+    context: ../../apps
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  environment: &env
+    LOG_LEVEL: INFO
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop-local-only
+      POSTGRES_DB: orders
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d orders"]
+      interval: 5s
+      retries: 10
+
+  catalog:
+    <<: *service
+    build: { context: ../../apps, dockerfile: Dockerfile, args: { SERVICE: catalog } }
+    image: sre-shop/catalog:local
+    ports: ["8001:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz')"]
+      interval: 5s
+
+  orders:
+    <<: *service
+    build: { context: ../../apps, dockerfile: Dockerfile, args: { SERVICE: orders } }
+    image: sre-shop/orders:local
+    ports: ["8002:8080"]
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://shop:shop-local-only@postgres:5432/orders
+      CATALOG_URL: http://catalog:8080
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalog: { condition: service_healthy }
+
+  frontend:
+    <<: *service
+    build: { context: ../../apps, dockerfile: Dockerfile, args: { SERVICE: frontend } }
+    image: sre-shop/frontend:local
+    ports: ["8080:8080"]
+    environment:
+      <<: *env
+      CATALOG_URL: http://catalog:8080
+      ORDERS_URL: http://orders:8080
+    depends_on: [catalog, orders]
+
+volumes:
+  pgdata:

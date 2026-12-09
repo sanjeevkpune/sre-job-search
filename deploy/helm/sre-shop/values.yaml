@@ -1,0 +1,54 @@
+# Default values. Environment-specific overrides live in values-<env>.yaml.
+global:
+  # ECR registry, e.g. 123456789012.dkr.ecr.ap-south-1.amazonaws.com/sre-shop
+  imageRegistry: ghcr.io/example/sre-shop
+  imageTag: latest          # CI replaces this with the git SHA (GitOps)
+  imagePullPolicy: IfNotPresent
+
+services:
+  frontend:
+    replicas: 2
+    port: 8080
+    env:
+      CATALOG_URL: http://catalog:80
+      ORDERS_URL: http://orders:80
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { memory: 192Mi }
+  catalog:
+    replicas: 2
+    port: 8080
+    env: {}
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { memory: 192Mi }
+  orders:
+    replicas: 2
+    port: 8080
+    env:
+      CATALOG_URL: http://catalog:80
+    # DATABASE_URL comes from this Secret (created by the chart for the lab DB).
+    secretEnvFrom: orders-db
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 256Mi }
+
+ingress:
+  enabled: false
+  className: alb
+  host: ""                  # leave empty to use the ALB's DNS name
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+
+# In-cluster PostgreSQL for the lab only. In production use Amazon RDS and set
+# postgres.enabled=false plus an external Secret with DATABASE_URL.
+postgres:
+  enabled: true
+  image: postgres:17-alpine
+  user: shop
+  password: change-me-lab-only
+  database: orders
+  storage: 2Gi
+  storageClass: ""          # gp3 on EKS if you create that StorageClass; default otherwise

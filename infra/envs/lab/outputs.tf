@@ -27,3 +27,13 @@ output "configure_kubectl" {
   description = "Run this to point kubectl at the cluster."
   value       = "aws eks update-kubeconfig --name ${module.eks.cluster_name} --region ${var.region}"
 }
+
+output "ecr_registry" {
+  description = "Set as global.imageRegistry in deploy/helm/sre-shop/values-lab.yaml (append /sre-shop)."
+  value       = split("/", aws_ecr_repository.svc["frontend"].repository_url)[0]
+}
+
+output "github_ci_role_arn" {
+  description = "Save as the GitHub repository variable AWS_ROLE_ARN."
+  value       = aws_iam_role.github_ci.arn
+}

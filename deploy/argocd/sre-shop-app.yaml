@@ -1,0 +1,31 @@
+# Argo CD Application: "keep the cluster equal to this folder of Git".
+# Apply once after installing Argo CD:  kubectl apply -f deploy/argocd/sre-shop-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sre-shop
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io   # deleting the app deletes its resources
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sanjeevkpune/sre-job-search.git
+    targetRevision: week-02          # the branch you are working on
+    path: deploy/helm/sre-shop
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-lab.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true        # delete resources removed from Git
+      selfHeal: true     # undo manual kubectl changes (drift)
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

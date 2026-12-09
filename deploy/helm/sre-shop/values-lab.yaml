@@ -1,0 +1,6 @@
+# Lab (EKS) overrides. CI updates global.imageTag on every merge; Argo CD syncs it.
+global:
+  imageRegistry: 123456789012.dkr.ecr.ap-south-1.amazonaws.com/sre-shop
+  imageTag: latest
+ingress:
+  enabled: true

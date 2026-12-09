@@ -1,0 +1,9 @@
+# Local kind cluster: images loaded with `kind load docker-image`.
+global:
+  imageRegistry: sre-shop
+  imageTag: local
+  imagePullPolicy: Never
+services:
+  frontend: { replicas: 1 }
+  catalog: { replicas: 1 }
+  orders: { replicas: 1 }

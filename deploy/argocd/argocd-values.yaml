@@ -1,0 +1,24 @@
+# Minimal Argo CD install for the lab:
+#   helm repo add argo https://argoproj.github.io/argo-helm
+#   helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace -f deploy/argocd/argocd-values.yaml
+configs:
+  params:
+    server.insecure: true     # TLS terminated by port-forward/ALB in the lab
+  cm:
+    timeout.reconciliation: 60s   # poll Git every 60 s (default 180 s)
+dex:
+  enabled: false
+notifications:
+  enabled: false
+redis:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+server:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
