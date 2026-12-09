@@ -1,0 +1,19 @@
+# Scenario 2: CrashLoopBackOff. The process exits with code 1 after 3 seconds.
+# Diagnose with `kubectl logs <pod> --previous` and `kubectl describe pod`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-crashloop
+  namespace: hello
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: broken-crashloop }
+  template:
+    metadata:
+      labels: { app: broken-crashloop }
+    spec:
+      containers:
+        - name: app
+          image: busybox:1.37
+          command: ["sh", "-c", "echo 'FATAL: DATABASE_URL is not set'; sleep 3; exit 1"]

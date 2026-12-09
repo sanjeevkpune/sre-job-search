@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and edit.
+owner              = "sanjeev"
+region             = "ap-south-1"
+kubernetes_version = "1.36"
+
+# Lock the Kubernetes API to your own public IP: curl -s https://checkip.amazonaws.com
+# endpoint_public_access_cidrs = ["203.0.113.10/32"]
+
+# Cheapest lab settings
+single_nat_gateway  = true
+node_instance_types = ["t3.large"]
+node_desired_size   = 2

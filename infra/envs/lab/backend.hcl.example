@@ -1,0 +1,4 @@
+# Copy to backend.hcl (git-ignored) and fill in the bucket printed by
+# `terraform output state_bucket` in infra/bootstrap.
+bucket = "sre-lab-tfstate-<owner>-<account-id>"
+region = "ap-south-1"

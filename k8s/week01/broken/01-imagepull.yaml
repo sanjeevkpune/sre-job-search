@@ -1,0 +1,19 @@
+# Scenario 1: ImagePullBackOff. The tag does not exist.
+# Apply, diagnose with `kubectl describe pod`, then fix the tag.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-imagepull
+  namespace: hello
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: broken-imagepull }
+  template:
+    metadata:
+      labels: { app: broken-imagepull }
+    spec:
+      containers:
+        - name: app
+          image: registry.k8s.io/e2e-test-images/agnhost:9.99-does-not-exist
+          args: ["netexec", "--http-port=8080"]
