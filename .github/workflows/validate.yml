@@ -131,6 +131,22 @@ jobs:
       - name: Prompt library is well formed
         run: python3 aiops/promptlib.py check
 
+  capstone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r capstone/requirements.txt pytest ruff
+      - run: ruff check capstone
+      - name: RAG bot, triage bot and MCP server tests (no API calls)
+        run: pytest -q capstone/tests
+      - name: MCP server answers a real client over stdio
+        run: OPS_OFFLINE=1 timeout 120 python3 capstone/mcp_smoke.py > /dev/null
+      - name: Triage bot runs on the sample storm
+        run: python3 capstone/triage.py capstone/samples/alertmanager-webhook.json --evidence capstone/samples/evidence.json --changes capstone/samples/changes.json > /dev/null
+
   chaos:
     runs-on: ubuntu-latest
     steps:

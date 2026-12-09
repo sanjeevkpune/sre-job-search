@@ -1,0 +1,20 @@
+[
+ {
+  "at": "2026-12-14T09:41:00+05:30",
+  "service": "catalog",
+  "what": "image 1.8.0 -> 1.9.0 (memory limit 128Mi -> 96Mi)",
+  "by": "argo-cd"
+ },
+ {
+  "at": "2026-12-14T08:15:00+05:30",
+  "service": "frontend",
+  "what": "feature flag new-header on",
+  "by": "lab-owner"
+ },
+ {
+  "at": "2026-12-14T09:58:00+05:30",
+  "service": "all",
+  "what": "Prometheus rule update shop-anomaly",
+  "by": "argo-cd"
+ }
+]

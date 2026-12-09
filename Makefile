@@ -16,7 +16,8 @@ CLUSTER     ?= sre-lab
         runbook-lint sla tickets ticket-report \
         showback cost-report tag-check finops-test opencost opencost-ui \
         karpenter nodes rightsize estimate savings-report nodes-sleep nodes-wake \
-        ai-test ai-anomaly ai-correlate prompts prompt ai-eval
+        ai-test ai-anomaly ai-correlate prompts prompt ai-eval \
+        capstone-test rag rag-ask rag-eval triage triage-serve mcp mcp-smoke
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -316,3 +317,29 @@ prompt: ## Show, render and dry-run one prompt (NAME=..., LIVE=1 to call Claude)
 
 ai-eval: ## Ticket classification eval: keyword baseline (LIVE=1 also runs the LLM prompt)
 	python3 aiops/eval_classify.py --report aiops/reports/ticket-eval.md $(if $(LIVE),--llm --live,)
+
+# ---------------------------------------------------------------- week 12: capstone
+capstone-test: ## Unit-test the RAG bot, triage bot and MCP server (needs: pip install -r capstone/requirements.txt)
+	python3 -m pytest -q capstone/tests
+
+rag: ## Search runbooks, KB, playbook and troubleshooting, e.g. make rag Q="orders breaker open"
+	python3 capstone/ragbot.py search "$(Q)"
+
+rag-ask: ## Answer from the runbooks with citations, e.g. make rag-ask Q="..." (LIVE=1 to call Claude)
+	python3 capstone/ragbot.py ask "$(Q)" $(if $(LIVE),--live,)
+
+rag-eval: ## Retrieval eval (hit@1, hit@3, MRR) -> capstone/reports/rag-eval.md
+	python3 capstone/eval_rag.py
+
+triage: ## Triage an Alertmanager payload (samples by default; LIVE=1 reads evidence from $(PROM) and git)
+	python3 capstone/triage.py $(or $(PAYLOAD),capstone/samples/alertmanager-webhook.json) \
+	  $(if $(LIVE),--prom $(PROM) --changes-from-git,--evidence capstone/samples/evidence.json --changes capstone/samples/changes.json)
+
+triage-serve: ## Run the triage bot as an Alertmanager receiver on :8095 (evidence from $(PROM); BOT=http://localhost:8090)
+	python3 capstone/triage.py serve --port 8095 --prom $(PROM) $(if $(BOT),--post $(BOT),)
+
+mcp: ## Run the sre-ops MCP server on stdio (PROM_URL, ALERTMANAGER_URL, INCIDENTBOT_URL; OPS_OFFLINE=1 for samples)
+	python3 capstone/mcp_server.py
+
+mcp-smoke: ## Start the MCP server like a client would and call every read tool (offline samples)
+	OPS_OFFLINE=1 python3 capstone/mcp_smoke.py

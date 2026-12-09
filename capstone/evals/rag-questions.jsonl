@@ -1,0 +1,26 @@
+{"q": "orders says circuit breaker to catalog is open, what do I check first?", "expect": "runbooks/ShopCircuitBreakerOpen.md"}
+{"q": "catalog pods keep restarting with exit code 137 OOMKilled", "expect": "docs/week-01/troubleshooting.md"}
+{"q": "container memory above 90% of its limit for 15 minutes", "expect": "runbooks/ShopMemoryNearLimit.md"}
+{"q": "customer asks where is my order and it shows failed but they were charged", "expect": "support/kb/order-status.md"}
+{"q": "user cannot log in and needs a password reset", "expect": "support/kb/password-reset.md"}
+{"q": "customer report export failed", "expect": "support/kb/report-export-failed.md"}
+{"q": "error budget burning fast for checkout availability", "expect": "runbooks/SLOBurnRate.md"}
+{"q": "pods stay pending and karpenter launches nothing", "expect": "docs/week-10/troubleshooting.md"}
+{"q": "what do I do in the first five minutes after acknowledging a page", "expect": "incident/playbook/incident-response-playbook.md"}
+{"q": "postgres PVC stuck pending on EKS", "expect": "docs/week-02/troubleshooting.md"}
+{"q": "CI could not assume role with OIDC sts AssumeRoleWithWebIdentity", "expect": "docs/week-02/troubleshooting.md"}
+{"q": "ServiceMonitor exists but no target appears in Prometheus", "expect": "docs/week-03/troubleshooting.md"}
+{"q": "each service shows up as a separate trace in Tempo", "expect": "docs/week-04/troubleshooting.md"}
+{"q": "burn rate alert does not fire during a drill", "expect": "docs/week-05/troubleshooting.md"}
+{"q": "stock reserved twice for one order", "expect": "docs/week-06/troubleshooting.md"}
+{"q": "auto remediation result blocked", "expect": "docs/week-08/troubleshooting.md"}
+{"q": "tags are on the resources but not in cost explorer", "expect": "docs/week-09/troubleshooting.md"}
+{"q": "a whole service is down, no pods ready", "expect": "runbooks/ShopServiceDown.md"}
+{"q": "fault injection was left on after the chaos game day", "expect": "runbooks/ShopFaultInjectionLeftOn.md"}
+{"q": "traffic is normal but no orders are being placed", "expect": "runbooks/ShopNoOrdersDespiteTraffic.md"}
+{"q": "a product is out of stock alert", "expect": "runbooks/ShopProductOutOfStock.md"}
+{"q": "cost per order went up after a release", "expect": "runbooks/ShopUnitCostRegression.md"}
+{"q": "the incident bot is down and pages are not creating incidents", "expect": "runbooks/IncidentBotDown.md"}
+{"q": "traffic anomaly alert fires every Monday morning", "expect": "docs/week-11/troubleshooting.md"}
+{"q": "what caused the checkout failures in INC-0001 and what were the action items", "expect": "incident/postmortems/2026-12-09-INC-0001-checkout-failures.md"}
+{"q": "dependency calls from orders to catalog failing with errors", "expect": "runbooks/ShopDependencyFailing.md"}

@@ -1,0 +1,138 @@
+{
+ "comment": "Alertmanager webhook (version 4) for the catalog outage storm in aiops/samples/alert-storm.json.",
+ "version": "4",
+ "status": "firing",
+ "receiver": "triage-bot",
+ "groupKey": "{}:{}",
+ "commonLabels": {},
+ "alerts": [
+  {
+   "labels": {
+    "alertname": "ShopServiceDown",
+    "service": "catalog",
+    "severity": "page"
+   },
+   "startsAt": "2026-12-14T10:00:30+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopServiceDown on catalog",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopServiceDown.md"
+   },
+   "fingerprint": "0000000000000000"
+  },
+  {
+   "labels": {
+    "alertname": "ShopCircuitBreakerOpen",
+    "service": "orders",
+    "dependency": "catalog",
+    "severity": "ticket"
+   },
+   "startsAt": "2026-12-14T10:01:10+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopCircuitBreakerOpen on orders",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopCircuitBreakerOpen.md"
+   },
+   "fingerprint": "0000000000000001"
+  },
+  {
+   "labels": {
+    "alertname": "ShopHighErrorRate",
+    "service": "orders",
+    "severity": "page"
+   },
+   "startsAt": "2026-12-14T10:01:40+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopHighErrorRate on orders",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopHighErrorRate.md"
+   },
+   "fingerprint": "0000000000000002"
+  },
+  {
+   "labels": {
+    "alertname": "ShopHighErrorRate",
+    "service": "frontend",
+    "severity": "page"
+   },
+   "startsAt": "2026-12-14T10:02:00+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopHighErrorRate on frontend",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopHighErrorRate.md"
+   },
+   "fingerprint": "0000000000000003"
+  },
+  {
+   "labels": {
+    "alertname": "ShopHighLatency",
+    "service": "frontend",
+    "severity": "ticket"
+   },
+   "startsAt": "2026-12-14T10:02:20+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopHighLatency on frontend",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopHighLatency.md"
+   },
+   "fingerprint": "0000000000000004"
+  },
+  {
+   "labels": {
+    "alertname": "SLOErrorBudgetBurn",
+    "service": "frontend",
+    "slo": "checkout-availability",
+    "severity": "page"
+   },
+   "startsAt": "2026-12-14T10:03:00+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "SLOErrorBudgetBurn on frontend",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/SLOErrorBudgetBurn.md"
+   },
+   "fingerprint": "0000000000000005"
+  },
+  {
+   "labels": {
+    "alertname": "ShopTrafficAnomaly",
+    "service": "orders",
+    "severity": "ticket"
+   },
+   "startsAt": "2026-12-14T10:04:30+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopTrafficAnomaly on orders",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopTrafficAnomaly.md"
+   },
+   "fingerprint": "0000000000000006"
+  },
+  {
+   "labels": {
+    "alertname": "ShopMemoryNearLimit",
+    "service": "incidentbot",
+    "severity": "ticket"
+   },
+   "startsAt": "2026-12-14T10:02:45+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopMemoryNearLimit on incidentbot",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopMemoryNearLimit.md"
+   },
+   "fingerprint": "0000000000000007"
+  },
+  {
+   "labels": {
+    "alertname": "ShopHighLatency",
+    "service": "catalog",
+    "severity": "ticket"
+   },
+   "startsAt": "2026-12-14T11:30:00+05:30",
+   "status": "firing",
+   "annotations": {
+    "summary": "ShopHighLatency on catalog",
+    "runbook_url": "https://github.com/your-name/sre-job-search/blob/main/runbooks/ShopHighLatency.md"
+   },
+   "fingerprint": "0000000000000008"
+  }
+ ]
+}

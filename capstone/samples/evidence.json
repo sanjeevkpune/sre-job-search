@@ -1,0 +1,31 @@
+{
+ "comment": "Prometheus values at 10:05 for the triage checks (what --prom would return).",
+ "catalog": {
+  "up": 0,
+  "error_ratio": null,
+  "p95_s": null,
+  "restarts_1h": 6,
+  "breaker": null
+ },
+ "orders": {
+  "up": 1,
+  "error_ratio": 0.62,
+  "p95_s": 0.41,
+  "restarts_1h": 0,
+  "breaker": 2
+ },
+ "frontend": {
+  "up": 1,
+  "error_ratio": 0.48,
+  "p95_s": 0.93,
+  "restarts_1h": 0,
+  "breaker": 0
+ },
+ "incidentbot": {
+  "up": 1,
+  "error_ratio": 0.0,
+  "p95_s": 0.02,
+  "restarts_1h": 0,
+  "breaker": 0
+ }
+}
