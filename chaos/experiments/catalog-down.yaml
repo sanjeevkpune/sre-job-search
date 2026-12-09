@@ -1,0 +1,40 @@
+# Experiment 3: dependency completely down. Graceful degradation + circuit breaker.
+name: catalog-down
+environment: local docker compose (container name from `docker compose ps`)
+blast_radius: whole catalog service, local stack, 30 s
+hypothesis: |
+  With catalog stopped, the product list is still served from the frontend's
+  last-good cache (marked stale), checkout fails fast with 503 once the breaker opens
+  (p95 < 1 s instead of piling up timeouts), and everything recovers within the
+  recovery window after catalog is back (breaker half-open -> closed).
+rps: 4
+timeout_s: 5
+durations: { baseline_s: 15, inject_s: 30, recovery_s: 30 }
+probes:
+  - name: browse
+    url: http://localhost:8080/api/products
+    ok_status: [200]
+  - name: checkout
+    method: POST
+    url: http://localhost:8080/api/orders
+    json: { items: [ { product_id: p-100, quantity: 1 } ] }
+    ok_status: [201, 409]
+inject:
+  - type: shell
+    cmd: docker compose -f deploy/compose/docker-compose.yml stop catalog
+rollback:
+  - type: shell
+    cmd: docker compose -f deploy/compose/docker-compose.yml start catalog
+  - type: sleep
+    seconds: 5
+hypothesis_checks:
+  inject:
+    browse: { success_min: 0.99, stale_min: 1 }
+    checkout: { p95_ms_max: 1000 }
+  recovery:
+    browse: { success_min: 0.95 }
+    checkout: { success_min: 0.9 }
+observe:
+  - "circuit_breaker_state{service=\"orders\",dependency=\"catalog\"} goes 0 -> 2 -> 1 -> 0"
+  - "ShopCircuitBreakerOpen fires after 2 minutes if the test runs long enough; ShopServiceDown pages for catalog"
+  - "frontend_degraded_responses_total increases while catalog is down"

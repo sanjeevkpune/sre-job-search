@@ -8,7 +8,9 @@ metadata:
     app: {{ $name }}
     {{- include "sre-shop.labels" $ | nindent 4 }}
 spec:
+  {{- if not $.Values.resilience.autoscaling.enabled }}
   replicas: {{ $svc.replicas }}
+  {{- end }}
   revisionHistoryLimit: 5
   selector:
     matchLabels:
@@ -24,6 +26,18 @@ spec:
         {{- include "sre-shop.labels" $ | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 30
+      {{- if $.Values.resilience.topologySpread }}
+      # Spread replicas across AZs, then nodes: losing one AZ or node never takes all pods.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: {{ $name }} } }
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: {{ $name }} } }
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

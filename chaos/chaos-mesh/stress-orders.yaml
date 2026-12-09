@@ -1,0 +1,17 @@
+# CPU stress on one orders pod for 2 minutes: watch the HPA scale out (resilience.autoscaling).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: stress-orders
+  namespace: shop
+spec:
+  mode: one
+  selector:
+    namespaces: [shop]
+    labelSelectors:
+      app: orders
+  stressors:
+    cpu:
+      workers: 2
+      load: 90
+  duration: 120s

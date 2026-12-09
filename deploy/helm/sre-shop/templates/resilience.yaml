@@ -1,0 +1,52 @@
+{{- /* Week 6: PodDisruptionBudget + HorizontalPodAutoscaler per service. */ -}}
+{{- range $name, $svc := .Values.services }}
+{{- if $.Values.resilience.pdb.enabled }}
+---
+# Voluntary disruptions (node drain, upgrade, Karpenter consolidation) may never take
+# the service below minAvailable. Involuntary ones (node crash) are not covered.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    app: {{ $name }}
+    {{- include "sre-shop.labels" $ | nindent 4 }}
+spec:
+  minAvailable: {{ $.Values.resilience.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+{{- end }}
+{{- if $.Values.resilience.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    app: {{ $name }}
+    {{- include "sre-shop.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $.Values.resilience.autoscaling.minReplicas }}
+  maxReplicas: {{ $.Values.resilience.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $.Values.resilience.autoscaling.targetCPU }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{ type: Percent, value: 100, periodSeconds: 30 }]
+    scaleDown:
+      # Scale down slowly: flapping is worse than a few idle pods.
+      stabilizationWindowSeconds: 300
+      policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+{{- end }}
+{{- end }}

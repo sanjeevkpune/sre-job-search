@@ -1,0 +1,18 @@
+# Kill one catalog pod every 30 s (Schedule wraps a PodChaos). Delete this object to stop.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: pod-kill-catalog
+  namespace: shop
+spec:
+  schedule: "@every 30s"
+  type: PodChaos
+  historyLimit: 5
+  concurrencyPolicy: Forbid
+  podChaos:
+    action: pod-kill
+    mode: one                 # one random pod matching the selector
+    selector:
+      namespaces: [shop]
+      labelSelectors:
+        app: catalog

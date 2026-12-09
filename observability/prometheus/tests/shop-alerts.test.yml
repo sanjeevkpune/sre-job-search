@@ -38,3 +38,21 @@ tests:
               summary: "No orders placed in 15 minutes although the shop has traffic"
               description: "Frontend traffic is normal but zero orders succeeded. Check orders, catalog stock and Postgres."
               runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopNoOrdersDespiteTraffic.md"
+
+  - name: open circuit breaker opens a ticket after 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'circuit_breaker_state{service="orders",dependency="catalog",instance="orders:8080",job="orders"}'
+        values: "0 0 2 2 2 2 2"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ShopCircuitBreakerOpen
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ShopCircuitBreakerOpen
+        exp_alerts:
+          - exp_labels: { service: orders, dependency: catalog, severity: ticket, team: shop }
+            exp_annotations:
+              summary: "orders -> catalog circuit breaker is open"
+              description: "Calls to catalog fail fast. Check the dependency's health and the retries_total rate."
+              runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopCircuitBreakerOpen.md"

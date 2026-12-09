@@ -40,7 +40,7 @@ class OrderRequest(BaseModel):
 
 def create_app(database_url: str | None = None, catalog: CatalogClient | None = None) -> FastAPI:
     database_url = database_url or env("DATABASE_URL", "sqlite:///./orders.db")
-    catalog = catalog or CatalogClient(env("CATALOG_URL", "http://localhost:8001"), timeout=env_float("CATALOG_TIMEOUT_S", 2.0))
+    catalog = catalog or CatalogClient(env("CATALOG_URL", "http://localhost:8001"), timeout=env_float("CATALOG_TIMEOUT_S", 0.8))
 
     engine = make_engine(database_url)
     instrument_sqlalchemy(engine)  # one span per SQL statement
@@ -57,6 +57,14 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
     # from the load balancer.
     app.include_router(health_router({"database": lambda: db_ok(engine)}))
 
+    def release_reserved(cat: CatalogClient, reserved: list[tuple[str, int, str]]) -> None:
+        for product_id, qty, key in reserved:
+            try:
+                cat.release(product_id, qty, idempotency_key=key)
+            except Exception as exc:  # compensation is best-effort; log loudly for reconciliation
+                log.error("stock release failed, manual reconciliation needed",
+                          extra={"product_id": product_id, "quantity": qty, "key": key, "error": str(exc)})
+
     def get_catalog(request: Request) -> CatalogClient:
         return request.app.state.catalog
 
@@ -68,35 +76,42 @@ def create_app(database_url: str | None = None, catalog: CatalogClient | None = 
     def place_order(body: OrderRequest, cat: CatalogClient = Depends(get_catalog)) -> dict:
         span = trace.get_current_span()
         span.set_attribute("order.item_count", len(body.items))
+        order_id = uuid.uuid4().hex[:12]
+        span.set_attribute("order.id", order_id)
         lines, total = [], 0.0
+        reserved: list[tuple[str, int, str]] = []
         try:
-            for item in body.items:
-                product = cat.reserve(item.product_id, item.quantity)
+            for idx, item in enumerate(body.items):
+                key = f"{order_id}:{idx}"  # same key on every retry of this line -> reserved once
+                product = cat.reserve(item.product_id, item.quantity, idempotency_key=key)
+                reserved.append((item.product_id, item.quantity, key))
                 line_total = round(product["price"] * item.quantity, 2)
                 lines.append(
                     {"product_id": item.product_id, "quantity": item.quantity, "unit_price": product["price"], "line_total": line_total}
                 )
                 total += line_total
         except ProductNotFound as exc:
+            release_reserved(cat, reserved)  # saga-style compensation: give back what we took
             ORDERS.labels("unknown_product").inc()
             raise HTTPException(status_code=404, detail=f"unknown product {exc}") from exc
         except OutOfStock as exc:
+            release_reserved(cat, reserved)
             ORDERS.labels("out_of_stock").inc()
             raise HTTPException(status_code=409, detail=f"out of stock: {exc}") from exc
         except CatalogError as exc:
+            release_reserved(cat, reserved)
             ORDERS.labels("dependency_failed").inc()
             span.record_exception(exc)
             span.set_status(trace.Status(trace.StatusCode.ERROR, "catalog unavailable"))
             log.error("catalog call failed", extra={"error": str(exc)})
             raise HTTPException(status_code=503, detail="catalog unavailable, please retry") from exc
 
-        order = Order(id=uuid.uuid4().hex[:12], items=lines, total=round(total, 2))
+        order = Order(id=order_id, items=lines, total=round(total, 2))
         with track_dependency(metrics, SERVICE, "postgres"), session_factory() as session:
             session.add(order)
             session.commit()
         ORDERS.labels("placed").inc()
         REVENUE.inc(order.total)
-        span.set_attribute("order.id", order.id)
         span.set_attribute("order.total", order.total)
         log.info("order placed", extra={"order_id": order.id, "total": order.total, "lines": len(lines)})
         return order.to_dict()

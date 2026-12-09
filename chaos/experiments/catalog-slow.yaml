@@ -1,0 +1,44 @@
+# Experiment 2: a slow dependency. Does latency stay bounded, or do we pile up?
+name: catalog-slow
+environment: local docker compose
+blast_radius: catalog reserve route, 50% of calls, local stack, 40 s
+# v2 after run 1 (chaos/reports/2026-12-09-1529-catalog-slow.md). Run 1 found two bugs
+# (frontend event loop blocked; retries outlived the frontend's 3 s timeout) and a wrong
+# hypothesis: with 50% of attempts slow, 3 attempts can succeed at most 1 - 0.5^3 = 87.5%,
+# so ">= 90%" could never pass. Do the maths before the experiment.
+hypothesis: |
+  When half of catalog reservations take 2.5 s (longer than orders' 0.8 s per-attempt
+  timeout), orders times out and retries within its 2.7 s budget instead of hanging:
+  checkout p95 stays under 3 s (the frontend timeout) and success stays >= 80%
+  (theory: 87.5%). Browsing p95 stays under 300 ms: one slow path must not slow others.
+rps: 3
+timeout_s: 10
+durations: { baseline_s: 15, inject_s: 40, recovery_s: 15 }
+probes:
+  - name: browse
+    url: http://localhost:8080/api/products
+    ok_status: [200]
+  - name: checkout
+    method: POST
+    url: http://localhost:8080/api/orders
+    json: { items: [ { product_id: p-100, quantity: 1 } ] }
+    ok_status: [201, 409]
+inject:
+  - type: fault
+    target: http://localhost:8001
+    body: { latency_ms: 2500, latency_rate: 0.5, route: "/products/{product_id}/reserve" }
+rollback:
+  - type: fault
+    target: http://localhost:8001
+    clear: true
+abort_if: { probe: browse, success_below: 0.8, window_s: 5 }
+hypothesis_checks:
+  inject:
+    browse: { success_min: 0.99, p95_ms_max: 300 }
+    checkout: { success_min: 0.8, p95_ms_max: 3000 }
+  recovery:
+    checkout: { success_min: 0.99, p95_ms_max: 500 }
+observe:
+  - "dependency_requests_total{outcome=\"ReadTimeout\"} rises; the frontend's own 3 s timeout is the next limit"
+  - "Timeout budgets must shrink down the call chain: frontend 3 s > orders budget 2.7 s > 3 x 0.8 s attempts"
+  - "catalog_reservations_total{outcome=\"replayed\"}: > 0 when a timed-out attempt had already reserved and the retry was replayed, not doubled"

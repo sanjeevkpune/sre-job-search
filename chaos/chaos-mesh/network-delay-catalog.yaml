@@ -1,0 +1,18 @@
+# Add 300 ms +- 50 ms latency to all traffic of catalog pods for 60 s.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: network-delay-catalog
+  namespace: shop
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors:
+      app: catalog
+  delay:
+    latency: 300ms
+    jitter: 50ms
+    correlation: "25"
+  duration: 60s

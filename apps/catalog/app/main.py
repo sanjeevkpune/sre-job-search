@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import copy
 import os
+from collections import OrderedDict
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from prometheus_client import Counter, Gauge
 from pydantic import BaseModel, Field
 from shopcommon.faults import install_faults
@@ -41,6 +42,20 @@ class ReserveRequest(BaseModel):
 def create_app() -> FastAPI:
     app = FastAPI(title="catalog", version=VERSION)
     app.state.products = {p["id"]: copy.deepcopy(p) for p in PRODUCTS}
+    # Load tests and chaos runs sell out the tiny lab stock in seconds; scale it up for them.
+    for product in app.state.products.values():
+        product["stock"] *= int(os.getenv("CATALOG_STOCK_SCALE", "1"))
+    # Idempotency: remember the result of each Idempotency-Key, so a retried
+    # reservation (after a timeout) is not applied twice. Bounded LRU; production
+    # would keep this in Redis/DynamoDB with a TTL.
+    app.state.idempotency = OrderedDict()
+    IDEMPOTENCY_MAX = 10_000
+
+    def remember(key: str | None, result: dict) -> None:
+        if key:
+            app.state.idempotency[key] = result
+            if len(app.state.idempotency) > IDEMPOTENCY_MAX:
+                app.state.idempotency.popitem(last=False)
     app.add_middleware(RequestLogMiddleware)
     instrument(app, SERVICE, VERSION)
     install_faults(app)
@@ -65,12 +80,38 @@ def create_app() -> FastAPI:
         return product
 
     @app.post("/products/{product_id}/reserve", response_model=Product)
-    def reserve(product_id: str, body: ReserveRequest) -> dict:
+    def reserve(product_id: str, body: ReserveRequest, response: Response,
+                idempotency_key: str | None = Header(None)) -> dict:
         # A manual span with business attributes: searchable in Tempo (product.id = "p-101").
         with tracer.start_as_current_span("catalog.reserve") as span:
             span.set_attribute("product.id", product_id)
             span.set_attribute("reserve.quantity", body.quantity)
-            return _reserve(product_id, body)
+            if idempotency_key and idempotency_key in app.state.idempotency:
+                RESERVATIONS.labels("replayed").inc()
+                response.headers["idempotent-replay"] = "true"
+                span.set_attribute("idempotent.replay", True)
+                return app.state.idempotency[idempotency_key]
+            result = _reserve(product_id, body)
+            remember(idempotency_key, dict(result))
+            return result
+
+    @app.post("/products/{product_id}/release", response_model=Product)
+    def release(product_id: str, body: ReserveRequest, response: Response,
+                idempotency_key: str | None = Header(None)) -> dict:
+        """Compensation: give stock back when an order fails after reserving."""
+        key = f"release:{idempotency_key}" if idempotency_key else None
+        if key and key in app.state.idempotency:
+            response.headers["idempotent-replay"] = "true"
+            return app.state.idempotency[key]
+        product = app.state.products.get(product_id)
+        if not product:
+            raise HTTPException(status_code=404, detail="product not found")
+        product["stock"] += body.quantity
+        STOCK.labels(product_id).set(product["stock"])
+        RESERVATIONS.labels("released").inc()
+        log.info("stock released", extra={"product_id": product_id, "quantity": body.quantity})
+        remember(key, dict(product))
+        return product
 
     def _reserve(product_id: str, body: ReserveRequest) -> dict:
         product = app.state.products.get(product_id)

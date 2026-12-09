@@ -1,0 +1,34 @@
+# Experiment 6 (EKS or kind): 300 ms network delay on catalog with Chaos Mesh NetworkChaos.
+name: k8s-network-delay
+environment: EKS lab (or kind), namespace shop
+blast_radius: all catalog pods, namespace shop, 60 s
+hypothesis: |
+  300 ms extra latency (+-50 ms jitter) on catalog raises checkout p95 by about 300-600 ms
+  but stays under 1.5 s and success stays >= 99%: within the shop-latency SLO tolerance
+  for a short incident. Browsing goes through catalog too, so its p95 rises as well.
+rps: 4
+timeout_s: 5
+durations: { baseline_s: 20, inject_s: 60, recovery_s: 20 }
+probes:
+  - name: browse
+    url: http://localhost:8080/api/products
+    ok_status: [200]
+  - name: checkout
+    method: POST
+    url: http://localhost:8080/api/orders
+    json: { items: [ { product_id: p-100, quantity: 1 } ] }
+    ok_status: [201, 409]
+inject:
+  - type: shell
+    cmd: kubectl apply -f chaos/chaos-mesh/network-delay-catalog.yaml
+rollback:
+  - type: shell
+    cmd: kubectl delete -f chaos/chaos-mesh/network-delay-catalog.yaml --ignore-not-found
+hypothesis_checks:
+  inject:
+    browse: { success_min: 0.99, p95_ms_max: 1000 }
+    checkout: { success_min: 0.99, p95_ms_max: 1500 }
+  recovery:
+    checkout: { p95_ms_max: 500 }
+observe:
+  - "SLO dashboard: shop-latency burn rate during the run - would a longer delay page?"

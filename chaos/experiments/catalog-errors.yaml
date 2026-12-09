@@ -1,0 +1,42 @@
+# Experiment 1: do retries hide a flaky dependency from users?
+name: catalog-errors
+environment: local docker compose (make up / make obs-up)
+blast_radius: catalog reserve route only, local stack, 40 s
+hypothesis: |
+  When 30% of catalog stock reservations fail with 500, orders' retry (3 attempts,
+  full-jitter backoff, idempotency key) hides almost all of it: checkout success stays
+  >= 95% (0.3^3 = 2.7% expected failures) and stock is never reserved twice.
+  Browsing is unaffected.
+rps: 4
+timeout_s: 5
+steady_state_min: 0.95
+durations: { baseline_s: 15, inject_s: 40, recovery_s: 15 }
+probes:
+  - name: browse
+    method: GET
+    url: http://localhost:8080/api/products
+    ok_status: [200]
+  - name: checkout
+    method: POST
+    url: http://localhost:8080/api/orders
+    json: { items: [ { product_id: p-100, quantity: 1 } ] }
+    ok_status: [201, 409]          # 409 = sold out: a correct business answer, not an error
+inject:
+  - type: fault
+    target: http://localhost:8001
+    body: { error_rate: 0.3, route: "/products/{product_id}/reserve" }
+rollback:
+  - type: fault
+    target: http://localhost:8001
+    clear: true
+abort_if: { probe: checkout, success_below: 0.5, window_s: 5 }
+hypothesis_checks:
+  inject:
+    browse: { success_min: 0.99 }
+    checkout: { success_min: 0.95 }
+  recovery:
+    checkout: { success_min: 0.99 }
+observe:
+  - "Grafana Overview: retries_total rate rises, orders error rate stays near zero"
+  - "Tempo: a slow checkout trace shows 2-3 catalog.reserve child spans with the same Idempotency-Key"
+  - "catalog_reservations_total{outcome=\"replayed\"} > 0 means a retry hit an already-applied reservation"

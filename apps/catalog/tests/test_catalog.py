@@ -98,3 +98,25 @@ def test_logs_carry_trace_id(caplog):
     lines = [line for line in caplog.text.splitlines() if '"msg": "request"' in line]
     # The request log line is written inside the server span, so it carries the trace id.
     assert lines and '"trace_id": "' in lines[-1]
+
+
+def test_reserve_is_idempotent_with_key():
+    c = TestClient(create_app())
+    stock = c.get("/products/p-101").json()["stock"]
+    h = {"Idempotency-Key": "order-1:0"}
+    r1 = c.post("/products/p-101/reserve", json={"quantity": 1}, headers=h)
+    r2 = c.post("/products/p-101/reserve", json={"quantity": 1}, headers=h)
+    assert r1.json() == r2.json()
+    assert r2.headers.get("idempotent-replay") == "true"
+    assert c.get("/products/p-101").json()["stock"] == stock - 1
+
+
+def test_release_returns_stock_once():
+    c = TestClient(create_app())
+    stock = c.get("/products/p-101").json()["stock"]
+    h = {"Idempotency-Key": "order-2:0"}
+    c.post("/products/p-101/reserve", json={"quantity": 2}, headers=h)
+    c.post("/products/p-101/release", json={"quantity": 2}, headers=h)
+    c.post("/products/p-101/release", json={"quantity": 2}, headers=h)
+    assert c.get("/products/p-101").json()["stock"] == stock
+    assert c.post("/products/nope/release", json={"quantity": 1}).status_code == 404

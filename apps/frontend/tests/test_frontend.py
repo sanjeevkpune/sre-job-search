@@ -45,3 +45,20 @@ def test_metrics_endpoint_and_upstream_outcome():
     c.get("/api/products")
     body = c.get("/metrics").text
     assert 'dependency_requests_total{dependency="catalog",outcome="ConnectTimeout",service="frontend"}' in body
+
+
+def test_product_list_served_stale_when_catalog_down():
+    state = {"down": False}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if state["down"]:
+            raise httpx.ConnectError("refused", request=request)
+        return httpx.Response(200, json=[{"id": "p-1"}])
+
+    c = TestClient(create_app("http://catalog", "http://orders", transport=httpx.MockTransport(handler)))
+    assert c.get("/api/products").status_code == 200
+    state["down"] = True
+    r = c.get("/api/products")
+    assert r.status_code == 200 and r.json() == [{"id": "p-1"}]
+    assert r.headers["x-served-stale"] == "true"
+    assert c.get("/api/products/p-1").status_code == 503  # no fallback for single items

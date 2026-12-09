@@ -10,7 +10,8 @@ CLUSTER     ?= sre-lab
         test lint compose-up compose-down smoke addons argocd-app kind-images kind-deploy helm-lint \
         obs-up obs-down load monitoring grafana dashboards rules-test \
         logging-tracing fault fault-clear \
-        slo slo-test budget
+        slo slo-test budget \
+        chaos chaos-dry chaos-test chaos-mesh fis-start
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -170,3 +171,24 @@ slo-test: ## Unit-test the SLO generator and the burn-rate alerts
 
 budget: ## Error budget maths, e.g. make budget SLO=99.9 ARGS="--burn 14.4"
 	python3 slo/budget.py $(or $(SLO),99.9) $(ARGS)
+
+# ---------------------------------------------------------------- week 6: resilience and chaos
+EXP ?= catalog-errors
+chaos: ## Run a chaos experiment against the local shop (EXP=catalog-errors|catalog-slow|catalog-down|postgres-pause)
+	python3 chaos/run_experiment.py chaos/experiments/$(EXP).yaml
+
+chaos-dry: ## Print an experiment's plan without touching anything (EXP=...)
+	python3 chaos/run_experiment.py chaos/experiments/$(EXP).yaml --dry-run
+
+chaos-test: ## Unit-test the chaos runner and validate every experiment file
+	python3 -m pytest -q -p no:cacheprovider chaos/tests apps/shopcommon/tests
+
+chaos-mesh: ## Install Chaos Mesh on the cluster and allow experiments in namespace shop
+	helm repo add chaos-mesh https://charts.chaos-mesh.org && helm repo update chaos-mesh
+	helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace \
+	  -f chaos/chaos-mesh/values.yaml --wait
+	kubectl annotate ns shop chaos-mesh.org/inject=enabled --overwrite
+
+fis-start: ## Start the AWS FIS node-termination experiment (needs enable_fis=true applied)
+	aws fis start-experiment --region $(REGION) \
+	  --experiment-template-id $$(terraform -chdir=$(LAB_DIR) output -raw fis_node_termination_template_id)

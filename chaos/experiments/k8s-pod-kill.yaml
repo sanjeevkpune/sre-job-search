@@ -1,0 +1,34 @@
+# Experiment 5 (EKS or kind): pods die. Do replicas + readiness keep users happy?
+# Needs: make chaos-mesh, the shop deployed, and `kubectl -n shop port-forward svc/frontend 8080:80`.
+name: k8s-pod-kill
+environment: EKS lab (or kind), namespace shop
+blast_radius: one catalog pod every 30 s, namespace shop only, 90 s
+hypothesis: |
+  Killing one catalog pod every 30 s is invisible to users: with 2+ replicas, readiness
+  probes and the Service removing dead endpoints, browse and checkout success stay >= 99%.
+rps: 4
+timeout_s: 5
+durations: { baseline_s: 20, inject_s: 90, recovery_s: 20 }
+probes:
+  - name: browse
+    url: http://localhost:8080/api/products
+    ok_status: [200]
+  - name: checkout
+    method: POST
+    url: http://localhost:8080/api/orders
+    json: { items: [ { product_id: p-100, quantity: 1 } ] }
+    ok_status: [201, 409]
+inject:
+  - type: shell
+    cmd: kubectl apply -f chaos/chaos-mesh/pod-kill-catalog.yaml
+rollback:
+  - type: shell
+    cmd: kubectl delete -f chaos/chaos-mesh/pod-kill-catalog.yaml --ignore-not-found
+abort_if: { probe: browse, success_below: 0.8, window_s: 10 }
+hypothesis_checks:
+  inject:
+    browse: { success_min: 0.99 }
+    checkout: { success_min: 0.99 }
+observe:
+  - "kubectl -n shop get pods -w: restarts, how long until Ready"
+  - "Did the in-memory stock reset when a catalog pod restarted? (a real finding: state in pods)"

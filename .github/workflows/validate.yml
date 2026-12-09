@@ -50,3 +50,15 @@ jobs:
         run: python3 slo/generate.py --check
       - name: SLO unit tests
         run: pytest -q slo/tests
+
+  chaos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml pytest
+      - name: Chaos runner tests + experiment files are valid
+        run: pytest -q chaos/tests
+      - name: Chaos Mesh manifests are well-formed YAML
+        run: python3 -c "import sys, yaml; [list(yaml.safe_load_all(open(f))) for f in sys.argv[1:]]" chaos/chaos-mesh/*.yaml

@@ -98,3 +98,92 @@ def test_metrics_exemplars_in_openmetrics():
     c.post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]})
     body = c.get("/metrics", headers={"accept": "application/openmetrics-text"}).text
     assert '# {trace_id="' in body
+
+
+# ---------------------------------------------------------------- week 6: resilience
+class FlakyCatalog:
+    """Fails the first `fail_times` calls with 503, then behaves; records what it saw."""
+
+    def __init__(self, fail_times=0, exc=None):
+        self.fail_times, self.exc = fail_times, exc
+        self.calls, self.keys, self.released, self.stock = 0, [], [], {"p-1": 3, "p-2": 0}
+        self.applied = {}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        import json
+        self.calls += 1
+        if self.calls <= self.fail_times:
+            if self.exc:
+                raise self.exc("boom", request=request)
+            return httpx.Response(503, json={"detail": "busy"})
+        path = request.url.path
+        pid = path.split("/")[2] if path.startswith("/products/") else None
+        key = request.headers.get("idempotency-key")
+        if path.endswith("/release"):
+            self.released.append((pid, json.loads(request.content)["quantity"], key))
+            self.stock[pid] += json.loads(request.content)["quantity"]
+            return httpx.Response(200, json={"id": pid, "name": pid, "price": 10.0, "stock": self.stock[pid]})
+        if path.endswith("/reserve"):
+            self.keys.append(key)
+            qty = json.loads(request.content)["quantity"]
+            if key in self.applied:
+                return self.applied[key]
+            if qty > self.stock[pid]:
+                return httpx.Response(409, json={"detail": "insufficient stock"})
+            self.stock[pid] -= qty
+            resp = httpx.Response(200, json={"id": pid, "name": pid, "price": 10.0, "stock": self.stock[pid]})
+            self.applied[key] = resp
+            return resp
+        return httpx.Response(200, json={"status": "ok"})
+
+
+def resilient_client(handler, **kw) -> TestClient:
+    catalog = CatalogClient("http://catalog", transport=httpx.MockTransport(handler), backoff_base=0.0, **kw)
+    return TestClient(create_app(database_url="sqlite://", catalog=catalog))
+
+
+def test_transient_5xx_is_retried_and_order_succeeds():
+    cat = FlakyCatalog(fail_times=2)
+    r = resilient_client(cat).post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]})
+    assert r.status_code == 201
+    assert cat.calls == 3
+    assert len(set(cat.keys)) == 1, "every retry must reuse the same idempotency key"
+    assert cat.stock["p-1"] == 2
+
+
+def test_retries_are_capped():
+    cat = FlakyCatalog(fail_times=100)
+    r = resilient_client(cat, attempts=3).post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]})
+    assert r.status_code == 503
+    assert cat.calls == 3
+
+
+def test_4xx_is_not_retried():
+    cat = FlakyCatalog()
+    r = resilient_client(cat).post("/orders", json={"items": [{"product_id": "p-2", "quantity": 1}]})
+    assert r.status_code == 409
+    assert cat.calls == 1
+
+
+def test_partial_failure_releases_reserved_stock():
+    cat = FlakyCatalog()
+    items = [{"product_id": "p-1", "quantity": 2}, {"product_id": "p-2", "quantity": 1}]
+    r = resilient_client(cat).post("/orders", json={"items": items})
+    assert r.status_code == 409
+    assert cat.stock["p-1"] == 3, "the p-1 reservation must be compensated"
+    assert cat.released[0][0] == "p-1" and cat.released[0][2] == cat.keys[0]
+
+
+def test_circuit_opens_and_fails_fast():
+    from shopcommon.resilience import CircuitBreaker
+    cat = FlakyCatalog(fail_times=10_000, exc=httpx.ConnectError)
+    breaker = CircuitBreaker("orders", "catalog", min_calls=4, window=4, reset_timeout=60)
+    c = resilient_client(cat, breaker=breaker, attempts=1)
+    for _ in range(4):
+        assert c.post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]}).status_code == 503
+    before = cat.calls
+    for _ in range(5):
+        assert c.post("/orders", json={"items": [{"product_id": "p-1", "quantity": 1}]}).status_code == 503
+    assert cat.calls == before, "open circuit must not call catalog"
+    assert breaker.state == "open"
+    assert 'circuit_breaker_state{dependency="catalog",service="orders"} 2.0' in c.get("/metrics").text

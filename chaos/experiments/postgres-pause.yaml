@@ -1,0 +1,35 @@
+# Experiment 4: database freeze (GC pause, failover, storage stall).
+name: postgres-pause
+environment: local docker compose
+blast_radius: orders database, local stack, 20 s
+hypothesis: |
+  Freezing Postgres for 20 s makes checkout fail (we have no queue yet), but browsing is
+  unaffected, orders' /readyz goes false so Kubernetes would stop routing to it, and
+  checkout recovers within 15 s of the database coming back without a restart
+  (the connection pool's pre-ping drops dead connections).
+rps: 3
+timeout_s: 5
+durations: { baseline_s: 15, inject_s: 20, recovery_s: 20 }
+probes:
+  - name: browse
+    url: http://localhost:8080/api/products
+    ok_status: [200]
+  - name: checkout
+    method: POST
+    url: http://localhost:8080/api/orders
+    json: { items: [ { product_id: p-100, quantity: 1 } ] }
+    ok_status: [201, 409]
+inject:
+  - type: shell
+    cmd: docker compose -f deploy/compose/docker-compose.yml pause postgres
+rollback:
+  - type: shell
+    cmd: docker compose -f deploy/compose/docker-compose.yml unpause postgres
+hypothesis_checks:
+  inject:
+    browse: { success_min: 0.99 }
+  recovery:
+    checkout: { success_min: 0.9 }
+observe:
+  - "Is checkout's failure fast (503) or slow (timeout)? A paused DB accepts TCP but never answers."
+  - "Follow-up idea: statement_timeout / pool_timeout so requests fail in 2 s, not 30 s"

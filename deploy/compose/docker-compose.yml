@@ -29,6 +29,9 @@ services:
     build: { context: ../../apps, dockerfile: Dockerfile, args: { SERVICE: catalog } }
     image: sre-shop/catalog:local
     ports: ["8001:8080"]
+    environment:
+      <<: *env
+      CATALOG_STOCK_SCALE: "${CATALOG_STOCK_SCALE:-100}"   # week 6: enough stock for load and chaos runs
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz')"]
       interval: 5s

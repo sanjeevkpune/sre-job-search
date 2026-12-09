@@ -8,3 +8,6 @@ monitoring:
   enabled: true
 tracing:
   otlpEndpoint: http://otel-collector-opentelemetry-collector.monitoring:4318
+resilience:
+  autoscaling:
+    enabled: true

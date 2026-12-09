@@ -9,6 +9,7 @@ how to **stop the bleeding**, not how to find the root cause.
 | ShopServiceDown | page | [ShopServiceDown.md](ShopServiceDown.md) |
 | SLOErrorBudgetBurn | page / ticket | [SLOBurnRate.md](SLOBurnRate.md) (replaces ShopHighErrorRate and ShopHighLatency in week 5) |
 | ShopDependencyFailing | ticket | [ShopDependencyFailing.md](ShopDependencyFailing.md) |
+| ShopCircuitBreakerOpen | ticket | [ShopCircuitBreakerOpen.md](ShopCircuitBreakerOpen.md) |
 | ShopNoOrdersDespiteTraffic | page | [ShopNoOrdersDespiteTraffic.md](ShopNoOrdersDespiteTraffic.md) |
 
 Template: [_template.md](_template.md). Week 7 adds incident-process runbooks.

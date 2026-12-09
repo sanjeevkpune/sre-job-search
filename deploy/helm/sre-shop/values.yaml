@@ -27,11 +27,31 @@ services:
     port: 8080
     env:
       CATALOG_URL: http://catalog:80
+      # Week 6 resilience knobs (see apps/orders/app/catalog_client.py)
+      CATALOG_TIMEOUT_S: "0.8"        # per attempt
+      CATALOG_CALL_BUDGET_S: "2.7"    # all attempts; must stay below the frontend's UPSTREAM_TIMEOUT_S (3)
+      CATALOG_RETRY_ATTEMPTS: "3"
+      CATALOG_RETRY_BASE_S: "0.1"
+      CB_FAILURE_THRESHOLD: "0.5"
+      CB_MIN_CALLS: "10"
+      CB_RESET_TIMEOUT_S: "10"
     # DATABASE_URL comes from this Secret (created by the chart for the lab DB).
     secretEnvFrom: orders-db
     resources:
       requests: { cpu: 50m, memory: 128Mi }
       limits: { memory: 256Mi }
+
+# Week 6: availability under disruption and load.
+resilience:
+  pdb:
+    enabled: true
+    minAvailable: 1           # with 2 replicas: a drain can take one pod at a time
+  autoscaling:
+    enabled: false            # needs metrics-server (EKS add-on); replicas is ignored when on
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPU: 70
+  topologySpread: true
 
 # Prometheus Operator objects (ServiceMonitor, PrometheusRule, dashboards ConfigMap).
 # Needs kube-prometheus-stack installed first (make monitoring).

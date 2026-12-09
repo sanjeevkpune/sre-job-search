@@ -1,0 +1,13 @@
+# Chaos Mesh Helm values for the lab (chart chaos-mesh/chaos-mesh).
+# EKS nodes run containerd.
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+controllerManager:
+  replicaCount: 1
+  # Only namespaces annotated chaos-mesh.org/inject=enabled can be targeted:
+  # a guard rail so an experiment can never hit kube-system or monitoring by mistake.
+  enableFilterNamespace: true
+dashboard:
+  create: true
+  securityMode: true
