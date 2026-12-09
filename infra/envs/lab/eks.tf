@@ -33,7 +33,8 @@ module "eks" {
 
   eks_managed_node_groups = {
     default = {
-      ami_type       = "AL2023_x86_64_STANDARD"
+      # Week 10: AL2023_ARM_64_STANDARD + t4g.* = Graviton, about half the price of t3 in ap-south-1.
+      ami_type       = var.node_ami_type
       instance_types = var.node_instance_types
       capacity_type  = var.node_capacity_type
 
@@ -43,12 +44,18 @@ module "eks" {
 
       labels = {
         workload = "general"
+        # Week 10: with Karpenter on, this small group only runs Karpenter itself and system pods.
+        "karpenter.sh/controller" = "true"
       }
     }
   }
 
-  tags = {
+  # Karpenter launches nodes into the security group carrying this tag (only one SG may have it).
+  node_security_group_tags = {
     "karpenter.sh/discovery" = var.cluster_name
-    Component                = "cluster" # week 9: split the bill by component
+  }
+
+  tags = {
+    Component = "cluster" # week 9: split the bill by component
   }
 }

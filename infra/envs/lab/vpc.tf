@@ -33,6 +33,7 @@ module "vpc" {
   }
   private_subnet_tags = {
     "kubernetes.io/role/internal-elb" = 1
+    "karpenter.sh/discovery"          = var.cluster_name # week 10: Karpenter picks these subnets
     # Karpenter (week 10) discovers subnets with this tag.
     "karpenter.sh/discovery" = var.cluster_name
   }

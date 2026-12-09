@@ -1,5 +1,5 @@
 # Copy to terraform.tfvars (git-ignored) and edit.
-owner              = "sanjeev"
+owner              = "your-name"
 region             = "ap-south-1"
 kubernetes_version = "1.36"
 
@@ -10,3 +10,10 @@ kubernetes_version = "1.36"
 single_nat_gateway  = true
 node_instance_types = ["t3.large"]
 node_desired_size   = 2
+
+# Week 10: cost-optimised profile (see docs/week-10). Graviton system nodes + Karpenter for the rest.
+# node_ami_type       = "AL2023_ARM_64_STANDARD"
+# node_instance_types = ["t4g.large"]
+# node_min_size       = 1
+# node_desired_size   = 1
+# enable_karpenter    = true

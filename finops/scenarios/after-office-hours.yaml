@@ -1,0 +1,13 @@
+# The same optimised lab, but only while you study: `make up` in the morning, `make down` at
+# night, weekdays. 10 h x 22 days = 220 h. Everything hourly scales down, including the control
+# plane and NAT, because `make down` removes them. (The ECR images and bootstrap stay; cents.)
+name: "After + office hours (10 h x 22 weekdays)"
+hours_per_month: 220
+nodes:
+  - { type: t4g.large, count: 1, capacity: on-demand, role: "system, monitoring, Karpenter" }
+  - { type: t3.medium, count: 1, capacity: spot, role: "shop pods" }
+control_plane: standard
+nat_gateways: 1
+nat_gb_per_month: 25
+ebs_gb: 40
+logs_gb_per_month: 1

@@ -38,6 +38,26 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector: { matchLabels: { app: {{ $name }} } }
       {{- end }}
+      {{- with $.Values.scheduling }}
+      {{- if .preferSpot }}
+      # Week 10: prefer Spot nodes (Karpenter label); fall back to on-demand when Spot is short.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - { key: karpenter.sh/capacity-type, operator: In, values: [spot] }
+      {{- end }}
+      {{- with .nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

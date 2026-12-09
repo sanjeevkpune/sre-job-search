@@ -1,0 +1,28 @@
+# AWS prices used by finops/estimate.py. Region ap-south-1 (Mumbai), Linux, USD.
+# Checked 2026-12-09. Prices change: re-check before you quote a number to anyone.
+# `verified` says how sure we are:
+#   yes      read from a pricing page or tracker for this region on the date above
+#   partial  two third-party trackers disagree slightly; the higher value is used
+#   assumed  not confirmed for this region; check the AWS pricing page before relying on it
+region: ap-south-1
+checked: 2026-12-09
+
+ec2_on_demand_hourly:
+  t3.large:   { price: 0.0896, verified: "yes",     source: "doit.com spot tracker, ap-south-1" }
+  t3.medium:  { price: 0.0448, verified: "yes",     source: "doit.com spot tracker, ap-south-1" }
+  t4g.large:  { price: 0.0483, verified: partial, source: "ec2db.pages.dev 0.0483; devzero.io lists 0.045" }
+  t4g.medium: { price: 0.0220, verified: partial, source: "devzero.io ap-south-1 region list" }
+
+# Spot moves hourly and differs per AZ. These are the lowest AZ on the check date.
+ec2_spot_hourly:
+  t3.large:   { price: 0.0307, verified: "yes", source: "doit.com, ap-south-1c" }
+  t3.medium:  { price: 0.0177, verified: "yes", source: "doit.com, ap-south-1" }
+
+eks_control_plane_hourly:
+  standard: { price: 0.10, verified: "yes",     source: "EKS pricing: standard support" }
+  extended: { price: 0.60, verified: "yes",     source: "EKS pricing: extended support (version past standard support)" }
+
+nat_gateway_hourly:     { price: 0.056,  verified: assumed, source: "VPC pricing page, check your region" }
+nat_gateway_per_gb:     { price: 0.056,  verified: assumed, source: "VPC pricing page, check your region" }
+ebs_gp3_gb_month:       { price: 0.0912, verified: assumed, source: "EBS pricing page, check your region" }
+cloudwatch_logs_ingest_gb: { price: 0.57, verified: assumed, source: "CloudWatch pricing page, check your region" }

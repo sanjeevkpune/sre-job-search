@@ -10,6 +10,9 @@
 # Unit prices: a t3.large (2 vCPU, 8 GiB) costs $0.0896/h on-demand in ap-south-1 (Dec 2026).
 # Split like OpenCost does (CPU:RAM ≈ 7.5:1 per unit): 2 x 0.0291 + 8 x 0.0039 = $0.0894/h.
 # Update these when instance types, region or purchase options change (Spot, Savings Plans: week 10).
+# Week 10 note: with Graviton (t4g.large ~$0.048/h) and Spot nodes the real unit price is lower,
+# so these constants now overstate cost. That is deliberate for showback (stable, comparable week
+# to week); use OpenCost or CUR split cost data for per-node real prices.
 groups:
   - name: cost-prices.rules
     rules:

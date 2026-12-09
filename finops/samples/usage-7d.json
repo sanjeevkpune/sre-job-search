@@ -1,0 +1,32 @@
+{
+ "cpu_p95": {
+  "frontend": 0.028,
+  "catalog": 0.011,
+  "orders": 0.09
+ },
+ "mem_max": {
+  "frontend": 88080384,
+  "catalog": 69206016,
+  "orders": 123731968
+ },
+ "cpu_req": {
+  "frontend": 0.05,
+  "catalog": 0.05,
+  "orders": 0.05
+ },
+ "mem_req": {
+  "frontend": 100663296,
+  "catalog": 100663296,
+  "orders": 134217728
+ },
+ "replicas": {
+  "frontend": 2,
+  "catalog": 2,
+  "orders": 2
+ },
+ "hours_of_data": {
+  "frontend": 168,
+  "catalog": 168,
+  "orders": 168
+ }
+}

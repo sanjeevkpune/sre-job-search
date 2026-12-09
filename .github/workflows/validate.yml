@@ -107,8 +107,10 @@ jobs:
         run: |
           python3 finops/showback.py --sample finops/samples/prometheus-snapshot.json > /dev/null
           python3 finops/ce_report.py --sample finops/samples/ce-by-component.json > /dev/null
-      - name: OpenCost values are valid YAML
-        run: python3 -c "import yaml; yaml.safe_load(open('finops/opencost/values.yaml'))"
+          python3 finops/rightsize.py --sample finops/samples/usage-7d.json > /dev/null
+          python3 finops/estimate.py finops/scenarios/before.yaml finops/scenarios/after.yaml
+      - name: OpenCost values and Karpenter manifests are valid YAML
+        run: python3 -c "import yaml; yaml.safe_load(open('finops/opencost/values.yaml')); list(yaml.safe_load_all(open('k8s/karpenter/nodepool.yaml')))"
 
   chaos:
     runs-on: ubuntu-latest

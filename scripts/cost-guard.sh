@@ -24,6 +24,13 @@ aws ec2 describe-instances --region "$REGION" \
   --output table || true
 
 echo
+echo "Instances launched by Karpenter (Terraform does not track these; week 10):"
+aws ec2 describe-instances --region "$REGION" \
+  --filters Name=instance-state-name,Values=running,pending Name=tag-key,Values=karpenter.sh/nodepool \
+  --query 'Reservations[].Instances[].[InstanceId,InstanceType,InstanceLifecycle||`on-demand`]' \
+  --output table || true
+
+echo
 echo "Load balancers:"
 aws elbv2 describe-load-balancers --region "$REGION" \
   --query 'LoadBalancers[].[LoadBalancerName,Type,State.Code]' --output table || true

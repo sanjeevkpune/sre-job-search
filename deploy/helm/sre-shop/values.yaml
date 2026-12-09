@@ -12,15 +12,17 @@ services:
     env:
       CATALOG_URL: http://catalog:80
       ORDERS_URL: http://orders:80
+    # Week 10: right-sized from 7 days of usage (finops/rightsize.py). Was cpu 50m, memory 96Mi.
     resources:
-      requests: { cpu: 50m, memory: 96Mi }
-      limits: { memory: 192Mi }
+      requests: { cpu: 35m, memory: 112Mi }
+      limits: { memory: 224Mi }
   catalog:
     replicas: 2
     port: 8080
     env: {}
+    # Week 10: p95 CPU was 11m of 50m requested. Was cpu 50m.
     resources:
-      requests: { cpu: 50m, memory: 96Mi }
+      requests: { cpu: 15m, memory: 96Mi }
       limits: { memory: 192Mi }
   orders:
     replicas: 2
@@ -37,9 +39,11 @@ services:
       CB_RESET_TIMEOUT_S: "10"
     # DATABASE_URL comes from this Secret (created by the chart for the lab DB).
     secretEnvFrom: orders-db
+    # Week 10: was cpu 50m / memory 128Mi, but p95 CPU was 90m (bursting, throttled) and max
+    # memory 118Mi. Right-sizing raises it: cheaper is not the goal, accurate is.
     resources:
-      requests: { cpu: 50m, memory: 128Mi }
-      limits: { memory: 256Mi }
+      requests: { cpu: 110m, memory: 160Mi }
+      limits: { memory: 320Mi }
 
 # Week 6: availability under disruption and load.
 resilience:
@@ -52,6 +56,12 @@ resilience:
     maxReplicas: 6
     targetCPU: 70
   topologySpread: true
+
+# Week 10: where the shop's pods run. Images are multi-arch (amd64 + arm64), so Graviton works.
+scheduling:
+  preferSpot: false           # true on a cluster with the Karpenter NodePool (k8s/karpenter/)
+  nodeSelector: {}            # e.g. { kubernetes.io/arch: arm64 } to pin to Graviton
+  tolerations: []
 
 # Week 7: incident-bot (Alertmanager webhook -> incidents, on-call, postmortem drafts).
 incidentBot:

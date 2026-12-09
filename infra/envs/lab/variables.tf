@@ -78,3 +78,15 @@ variable "cost_center" {
   type        = string
   default     = "sre-learning"
 }
+
+variable "node_ami_type" {
+  description = "AL2023_x86_64_STANDARD for t3/m6i, AL2023_ARM_64_STANDARD for Graviton (t4g/m7g). Must match node_instance_types."
+  type        = string
+  default     = "AL2023_x86_64_STANDARD"
+}
+
+variable "enable_karpenter" {
+  description = "Week 10: IAM, Pod Identity and the Spot interruption queue for Karpenter. Install with `make karpenter`."
+  type        = bool
+  default     = false
+}

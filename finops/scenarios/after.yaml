@@ -1,0 +1,15 @@
+# Week 10 changes, still running all month:
+#   - Graviton system node (t4g.large) instead of 2 x t3.large: system pods, monitoring, Karpenter
+#   - shop pods on a Karpenter Spot node, right-sized requests so one small node fits them
+#   - control-plane logs: audit only (api + authenticator were rarely read)
+#   - ECR pulls via the S3 gateway endpoint already in vpc.tf: image layers skip the NAT
+name: "After: Graviton + Karpenter Spot + right-sizing, always on"
+hours_per_month: 730
+nodes:
+  - { type: t4g.large, count: 1, capacity: on-demand, role: "system, monitoring, Karpenter" }
+  - { type: t3.medium, count: 1, capacity: spot, role: "shop pods (Karpenter picks the cheapest that fits)" }
+control_plane: standard
+nat_gateways: 1
+nat_gb_per_month: 25
+ebs_gb: 40
+logs_gb_per_month: 2

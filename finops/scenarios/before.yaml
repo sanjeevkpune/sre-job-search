@@ -1,0 +1,10 @@
+# The lab as built through week 9, left running all month.
+name: "Before: week 9 lab, always on"
+hours_per_month: 730
+nodes:
+  - { type: t3.large, count: 2, capacity: on-demand, role: "all pods" }
+control_plane: standard
+nat_gateways: 1
+nat_gb_per_month: 60          # image pulls from ECR, Grafana/Helm charts, OS updates
+ebs_gb: 40                    # 2 x 20 GiB node root volumes (+ the 2 GiB postgres PV, rounded in)
+logs_gb_per_month: 6          # control-plane logs: api, audit, authenticator

@@ -13,7 +13,9 @@ CLUSTER     ?= sre-lab
         slo slo-test budget \
         chaos chaos-dry chaos-test chaos-mesh fis-start \
         incidents incident-drill oncall am-test \
-        runbook-lint sla tickets ticket-report
+        runbook-lint sla tickets ticket-report \
+        showback cost-report tag-check finops-test opencost opencost-ui \
+        karpenter nodes rightsize estimate savings-report nodes-sleep nodes-wake
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -42,6 +44,9 @@ down: ## Destroy everything in the lab stack (do this every evening)
 	-kubectl delete namespace hello --ignore-not-found --wait=true
 	-kubectl -n argocd delete application sre-shop --ignore-not-found --wait=true
 	-kubectl delete namespace shop --ignore-not-found --wait=true   # removes the ALB before the VPC goes
+	# Week 10: Terraform does not know about instances Karpenter launched. Remove the NodePool so
+	# Karpenter terminates them now; otherwise they keep billing and block the VPC from deleting.
+	-kubectl delete nodepools --all --wait=true
 	cd $(LAB_DIR) && terraform destroy -auto-approve
 
 cost: ## List anything still running that costs money by the hour
@@ -249,3 +254,43 @@ opencost: ## Install OpenCost on the cluster, reading the kps Prometheus
 
 opencost-ui: ## Port-forward OpenCost (UI http://localhost:9090, API http://localhost:9003)
 	kubectl -n opencost port-forward svc/opencost 9003 9090
+
+# ---------------------------------------------------------------- week 10: cost optimisation
+KARPENTER_VERSION ?= 1.15.1
+CLUSTER ?= sre-lab
+
+karpenter: ## Install Karpenter + the shop NodePool (needs enable_karpenter=true applied)
+	helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version $(KARPENTER_VERSION) \
+	  -n kube-system \
+	  --set settings.clusterName=$(CLUSTER) \
+	  --set settings.interruptionQueue=$$(terraform -chdir=infra/envs/lab output -raw karpenter_queue_name) \
+	  --set nodeSelector."karpenter\.sh/controller"=true \
+	  --set dnsPolicy=Default \
+	  --set controller.resources.requests.cpu=100m --set controller.resources.requests.memory=256Mi \
+	  --wait
+	CLUSTER_NAME=$(CLUSTER) envsubst < k8s/karpenter/nodepool.yaml | kubectl apply -f -
+
+nodes: ## Nodes with capacity type, instance type, arch and zone
+	kubectl get nodes -L karpenter.sh/capacity-type,eks.amazonaws.com/capacityType,node.kubernetes.io/instance-type,kubernetes.io/arch,topology.kubernetes.io/zone
+
+rightsize: ## Request recommendations from 7 days of usage (PROM=http://localhost:9090), SAMPLE=1 offline
+	$(if $(SAMPLE),python3 finops/rightsize.py --sample finops/samples/usage-7d.json,python3 finops/rightsize.py --prometheus $(PROM))
+
+estimate: ## Monthly AWS estimate for a scenario, e.g. make estimate SCENARIO=finops/scenarios/after.yaml
+	python3 finops/estimate.py $(or $(SCENARIO),finops/scenarios/before.yaml)
+
+savings-report: ## Before/after cost report -> finops/reports/before-after.md
+	python3 finops/savings_report.py --out finops/reports/before-after.md
+
+nodes-sleep: ## Scale the shop and node group to 0 (control plane + NAT still cost; `make down` stops everything)
+	kubectl -n shop scale deploy --all --replicas=0   # Karpenter consolidates its now-empty nodes away
+	sleep 180
+	aws eks update-nodegroup-config --cluster-name $(CLUSTER) \
+	  --nodegroup-name $$(aws eks list-nodegroups --cluster-name $(CLUSTER) --query 'nodegroups[0]' --output text) \
+	  --scaling-config minSize=0,maxSize=4,desiredSize=0
+
+nodes-wake: ## Scale the managed node group back to 1
+	aws eks update-nodegroup-config --cluster-name $(CLUSTER) \
+	  --nodegroup-name $$(aws eks list-nodegroups --cluster-name $(CLUSTER) --query 'nodegroups[0]' --output text) \
+	  --scaling-config minSize=1,maxSize=4,desiredSize=1
+	@echo "Then let Argo CD (or helm upgrade) restore the shop replicas."

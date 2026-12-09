@@ -73,6 +73,10 @@ jobs:
       PUSH: ${{ github.event_name == 'push' && vars.AWS_ROLE_ARN != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/week-')) }}
     steps:
       - uses: actions/checkout@v4
+      # Week 10: multi-arch images (amd64 + arm64/Graviton). QEMU emulates arm64 on the x86 runner;
+      # only for pushed images, so pull-request builds stay fast.
+      - uses: docker/setup-qemu-action@v3
+        if: env.PUSH == 'true'
       - uses: docker/setup-buildx-action@v3
       - name: Configure AWS credentials (OIDC, no stored keys)
         if: env.PUSH == 'true'
@@ -93,6 +97,7 @@ jobs:
             SERVICE=${{ matrix.service }}
             APP_VERSION=${{ github.sha }}
           push: ${{ env.PUSH == 'true' }}
+          platforms: ${{ env.PUSH == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           tags: ${{ steps.ecr.outputs.registry || 'local' }}/sre-shop/${{ matrix.service }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
