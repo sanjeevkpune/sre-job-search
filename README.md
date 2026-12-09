@@ -27,7 +27,7 @@ make help
 | 6 | `week-06` | Resilience patterns and chaos engineering | chaos experiment report | [docs/week-06](docs/week-06/README.md) |
 | 7 | `week-07` | Incident management, on-call, postmortems | incident response playbook | [docs/week-07](docs/week-07/README.md) |
 | 8 | `week-08` | Production support operating model (ITIL, runbooks, automation) | support operating model | [docs/week-08](docs/week-08/README.md) |
-| 9 | `week-09` | Cost visibility: tagging, CUR, OpenCost, budgets | cost per microservice dashboard | `docs/week-09` |
+| 9 | `week-09` | Cost visibility: tagging, CUR, OpenCost, budgets | cost per microservice dashboard | [docs/week-09](docs/week-09/README.md) |
 | 10 | `week-10` | Cost optimisation: Karpenter, Spot, Graviton, right-sizing | before/after cost report (30 %+ cut) | `docs/week-10` |
 | 11 | `week-11` | AIOps and LLM basics: anomaly detection, alert correlation, summaries | prompt library for support work | `docs/week-11` |
 | 12 | `week-12` | AI tools and capstone: runbook RAG bot, triage bot, MCP ops server | portfolio repo + blog post | `docs/week-12` |

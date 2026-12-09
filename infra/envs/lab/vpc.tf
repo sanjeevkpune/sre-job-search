@@ -25,6 +25,8 @@ module "vpc" {
   enable_dns_hostnames = true
   enable_dns_support   = true
 
+  tags = { Component = "network" } # NAT gateway hours + data processing show up here
+
   # These tags tell the AWS Load Balancer Controller where to put load balancers.
   public_subnet_tags = {
     "kubernetes.io/role/elb" = 1

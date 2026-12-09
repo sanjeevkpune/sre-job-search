@@ -3,6 +3,8 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tf.plan
+infra/envs/*/plan.json
 crash.log
 *.tfvars
 !*.tfvars.example

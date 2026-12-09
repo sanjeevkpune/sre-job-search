@@ -217,10 +217,53 @@ def incidents_dashboard() -> dict:
     return dashboard("sre-shop-incidents", "sre-shop / Incidents", panels, [], ["sre-shop", "incidents"])
 
 
+def cost_dashboard() -> dict:
+    """Week 9: cost per microservice and unit economics (rules: files/prometheus/shop-cost.yml)."""
+    lay = Layout()
+    panels = [
+        row(lay, "Now (projected to a 730-hour month)"),
+        stat(lay, "Shop cost / month", "sum(service:cost_total:usd_per_month)", "currencyUSD", w=6),
+        stat(lay, "Cost per 1,000 orders", "cost:usd_per_1k_orders:1h", "currencyUSD", w=6,
+             desc="Total cost per hour / orders per hour x 1000. The number to show the business."),
+        stat(lay, "Idle (reserved, unused) / month", "sum(service:cost_idle:usd_per_hour) * 730", "currencyUSD", w=6,
+             thresholds=[("green", None), ("orange", 5), ("red", 20)],
+             desc="Requests above usage. Kubernetes only. Week 10 right-sizes this."),
+        stat(lay, "Shared (control plane, NAT) / month", "scalar(cost:shared_fixed:usd_per_hour) * 730", "currencyUSD", w=6),
+        row(lay, "Per service"),
+        timeseries(lay, "Cost per service (USD/h, incl. shared share)", [
+            target("service:cost_total:usd_per_hour", "{{service}}")], "currencyUSD"),
+        {
+            "id": 98, "type": "piechart", "title": "Share of monthly cost", "datasource": DS,
+            "gridPos": lay.place(12, 8),
+            "targets": [{**target("service:cost_total:usd_per_month", "{{service}}"), "instant": True}],
+            "fieldConfig": {"defaults": {"unit": "currencyUSD"}, "overrides": []},
+            "options": {"legend": {"displayMode": "table", "placement": "right", "values": ["value", "percent"]},
+                        "reduceOptions": {"calcs": ["lastNotNull"]}, "pieType": "donut"},
+        },
+        timeseries(lay, "Requests vs usage: CPU cores", [
+            target("service:cpu_requests:cores", "{{service}} requested", "A"),
+            target("service:cpu_usage:cores", "{{service}} used", "B")], "short",
+            desc="A big gap = paying for reserved capacity nobody uses."),
+        timeseries(lay, "Idle cost per service (USD/h)", [
+            target("service:cost_idle:usd_per_hour", "{{service}}")], "currencyUSD"),
+        row(lay, "Whole cluster (Kubernetes only)"),
+        stat(lay, "Worker nodes / month", "cost:node_capacity:usd_per_hour * 730", "currencyUSD", w=8,
+             desc="Node capacity priced with the same unit prices as the services."),
+        stat(lay, "Allocated to shop / node cost", "sum(service:cost_allocated:usd_per_hour) / cost:node_capacity:usd_per_hour",
+             "percentunit", w=8, thresholds=[("red", None), ("orange", 0.3), ("green", 0.6)],
+             desc="Low = the nodes are mostly system pods, monitoring and empty space."),
+        stat(lay, "System, monitoring, free / month", "cost:cluster_unallocated:usd_per_hour * 730", "currencyUSD", w=8),
+        row(lay, "Unit economics"),
+        timeseries(lay, "Cost per 1,000 orders", [target("cost:usd_per_1k_orders:1h", "per 1k orders")], "currencyUSD"),
+        timeseries(lay, "Cost per 1 million requests", [target("cost:usd_per_1m_requests:1h", "per 1M requests")], "currencyUSD"),
+    ]
+    return dashboard("sre-shop-cost", "sre-shop / Cost", panels, [], ["sre-shop", "finops"])
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     dashboards = {"shop-overview.json": overview(), "shop-service-detail.json": service_detail(), "shop-slo.json": slo_dashboard(),
-                  "shop-incidents.json": incidents_dashboard()}
+                  "shop-incidents.json": incidents_dashboard(), "shop-cost.json": cost_dashboard()}
     for name, dash in dashboards.items():
         (OUT / name).write_text(json.dumps(dash, indent=2) + "\n")
         print(f"wrote {OUT / name}")

@@ -1,0 +1,172 @@
+{
+ "GroupDefinitions": [
+  {
+   "Type": "TAG",
+   "Key": "Component"
+  }
+ ],
+ "ResultsByTime": [
+  {
+   "TimePeriod": {
+    "Start": "2026-10-01",
+    "End": "2026-11-01"
+   },
+   "Total": {},
+   "Estimated": false,
+   "Groups": [
+    {
+     "Keys": [
+      "Component$cluster"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "31.20",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$network"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "14.80",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$registry"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "0.42",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "6.10",
+       "Unit": "USD"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "TimePeriod": {
+    "Start": "2026-11-01",
+    "End": "2026-12-01"
+   },
+   "Total": {},
+   "Estimated": false,
+   "Groups": [
+    {
+     "Keys": [
+      "Component$cluster"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "48.65",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$network"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "22.95",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$registry"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "0.61",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "9.85",
+       "Unit": "USD"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "TimePeriod": {
+    "Start": "2026-12-01",
+    "End": "2026-12-10"
+   },
+   "Total": {},
+   "Estimated": true,
+   "Groups": [
+    {
+     "Keys": [
+      "Component$cluster"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "12.40",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$network"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "6.05",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$registry"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "0.66",
+       "Unit": "USD"
+      }
+     }
+    },
+    {
+     "Keys": [
+      "Component$"
+     ],
+     "Metrics": {
+      "UnblendedCost": {
+       "Amount": "1.20",
+       "Unit": "USD"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

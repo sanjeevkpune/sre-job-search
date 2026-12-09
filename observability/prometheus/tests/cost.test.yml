@@ -1,0 +1,105 @@
+# Unit tests for the week-9 cost model (shop-cost.yml).
+rule_files:
+  - ../../../deploy/helm/sre-shop/files/prometheus/shop-cost.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: kubernetes - allocated is max(requests, usage), shared cost split by share
+    interval: 1m
+    input_series:
+      # catalog: requests 1 core + 2 GiB, uses 0.25 core (rate 0.25/s) + 1 GiB -> requests win
+      - series: 'kube_pod_container_resource_requests{namespace="shop",container="catalog",resource="cpu"}'
+        values: "1x10"
+      - series: 'kube_pod_container_resource_requests{namespace="shop",container="catalog",resource="memory"}'
+        values: "2147483648x10"
+      - series: 'container_cpu_usage_seconds_total{namespace="shop",container="catalog",pod="c1"}'
+        values: "0+15x10"
+      - series: 'container_memory_working_set_bytes{namespace="shop",container="catalog",pod="c1"}'
+        values: "1073741824x10"
+      # orders: requests 0.5 core + 1 GiB, bursts to 1 core (rate 1/s) + 1 GiB -> usage wins
+      - series: 'kube_pod_container_resource_requests{namespace="shop",container="orders",resource="cpu"}'
+        values: "0.5x10"
+      - series: 'kube_pod_container_resource_requests{namespace="shop",container="orders",resource="memory"}'
+        values: "1073741824x10"
+      - series: 'container_cpu_usage_seconds_total{namespace="shop",container="orders",pod="o1"}'
+        values: "0+60x10"
+      - series: 'container_memory_working_set_bytes{namespace="shop",container="orders",pod="o1"}'
+        values: "1073741824x10"
+    promql_expr_test:
+      # catalog requests: 1 x 0.0291 + 2 x 0.0039 = 0.0369
+      - expr: service:cost_allocated:usd_per_hour{service="catalog"}
+        eval_time: 10m
+        exp_samples: [{ labels: 'service:cost_allocated:usd_per_hour{service="catalog"}', value: 0.0369 }]
+      # orders usage: 1 x 0.0291 + 1 x 0.0039 = 0.033 (above its requests 0.01845)
+      - expr: service:cost_allocated:usd_per_hour{service="orders"}
+        eval_time: 10m
+        exp_samples: [{ labels: 'service:cost_allocated:usd_per_hour{service="orders"}', value: 0.033 }]
+      # catalog idle: 0.0369 - (0.25 x 0.0291 + 1 x 0.0039) = 0.0369 - 0.011175 = 0.025725
+      - expr: service:cost_idle:usd_per_hour{service="catalog"}
+        eval_time: 10m
+        exp_samples: [{ labels: 'service:cost_idle:usd_per_hour{service="catalog"}', value: 0.025725 }]
+      # total = allocated 0.0699; shared 0.156 split 0.0369/0.0699 -> catalog 0.0369 + 0.082352 = 0.119252
+      - expr: round(service:cost_total:usd_per_hour{service="catalog"}, 0.000001)
+        eval_time: 10m
+        exp_samples: [{ labels: '{service="catalog"}', value: 0.119252 }]
+      - expr: round(sum(service:cost_total:usd_per_hour), 0.000001)
+        eval_time: 10m
+        exp_samples: [{ labels: '{}', value: 0.2259 }]
+
+  - name: kubernetes - node cost and the part no shop service uses
+    interval: 1m
+    input_series:
+      # two t3.large nodes: 4 cores, 16 GiB -> 4 x 0.0291 + 16 x 0.0039 = 0.1788 $/h
+      - series: 'kube_node_status_capacity{node="n1",resource="cpu",unit="core"}'
+        values: "2x10"
+      - series: 'kube_node_status_capacity{node="n2",resource="cpu",unit="core"}'
+        values: "2x10"
+      - series: 'kube_node_status_capacity{node="n1",resource="memory",unit="byte"}'
+        values: "8589934592x10"
+      - series: 'kube_node_status_capacity{node="n2",resource="memory",unit="byte"}'
+        values: "8589934592x10"
+      - series: 'kube_pod_container_resource_requests{namespace="shop",container="catalog",resource="cpu"}'
+        values: "1x10"
+      - series: 'kube_pod_container_resource_requests{namespace="shop",container="catalog",resource="memory"}'
+        values: "2147483648x10"
+      - series: 'container_cpu_usage_seconds_total{namespace="shop",container="catalog",pod="c1"}'
+        values: "0+15x10"
+      - series: 'container_memory_working_set_bytes{namespace="shop",container="catalog",pod="c1"}'
+        values: "1073741824x10"
+    promql_expr_test:
+      - expr: round(cost:node_capacity:usd_per_hour, 0.000001)
+        eval_time: 10m
+        exp_samples: [{ labels: '{}', value: 0.1788 }]
+      # 0.1788 - catalog 0.0369 = 0.1419
+      - expr: round(cost:cluster_unallocated:usd_per_hour, 0.000001)
+        eval_time: 10m
+        exp_samples: [{ labels: '{}', value: 0.1419 }]
+
+  - name: docker compose - usage only, from cAdvisor docker labels
+    interval: 1m
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{name="sre-shop-catalog-1",container_label_com_docker_compose_service="catalog"}'
+        values: "0+30x10"
+      - series: 'container_memory_working_set_bytes{name="sre-shop-catalog-1",container_label_com_docker_compose_service="catalog"}'
+        values: "536870912x10"
+    promql_expr_test:
+      # 0.5 core x 0.0291 + 0.5 GiB x 0.0039 = 0.0165
+      - expr: round(service:cost_allocated:usd_per_hour, 0.000001)
+        eval_time: 10m
+        exp_samples: [{ labels: '{service="catalog"}', value: 0.0165 }]
+
+  - name: unit cost per 1000 orders
+    interval: 1m
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{container_label_com_docker_compose_service="orders"}'
+        values: "0+60x70"
+      - series: 'container_memory_working_set_bytes{container_label_com_docker_compose_service="orders"}'
+        values: "0x70"
+      - series: 'orders_total{result="placed"}'
+        values: "0+60x70"     # 1 order/s = 3600 orders/h
+    promql_expr_test:
+      # total cost/h = 0.0291 (orders, 1 core) + 0.156 shared = 0.1851; per 1k orders = 0.1851/3.6
+      - expr: round(cost:usd_per_1k_orders:1h, 0.000001)
+        eval_time: 65m
+        exp_samples: [{ labels: '{}', value: 0.051417 }]

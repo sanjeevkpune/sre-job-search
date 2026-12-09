@@ -8,6 +8,7 @@ resource "aws_ecr_repository" "svc" {
   name                 = "sre-shop/${each.key}"
   image_tag_mutability = "IMMUTABLE" # a tag always means the same image
   force_delete         = true        # lab only: lets `make down` remove repos with images
+  tags                 = { Component = "registry", Service = each.key }
 
   image_scanning_configuration {
     scan_on_push = true # basic CVE scan on every push

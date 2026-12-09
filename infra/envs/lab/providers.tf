@@ -8,6 +8,7 @@ provider "aws" {
       Environment = var.environment
       Owner       = var.owner
       ManagedBy   = "terraform"
+      CostCenter  = var.cost_center
     }
   }
 }

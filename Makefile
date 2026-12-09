@@ -224,3 +224,28 @@ tickets: ## Generate the synthetic 6-month ticket dataset (support/data/tickets.
 
 ticket-report: ## Support KPIs, SLA attainment, Pareto and automation candidates -> support/reports/
 	python3 support/tickets/analyze_tickets.py support/data/tickets.csv --out support/reports/ticket-analysis.md
+
+# ---------------------------------------------------------------- week 9: cost visibility
+PROM ?= http://localhost:9090
+
+showback: ## Cost per microservice report from Prometheus (PROM=http://localhost:9090), or SAMPLE=1 offline
+	$(if $(SAMPLE),python3 finops/showback.py --sample finops/samples/prometheus-snapshot.json,python3 finops/showback.py --prometheus $(PROM))
+
+cost-report: ## AWS bill by tag or service from Cost Explorer (GROUP=tag:Component|service MONTHS=3), SAMPLE=1 offline
+	$(if $(SAMPLE),python3 finops/ce_report.py --sample finops/samples/ce-by-component.json,python3 finops/ce_report.py --group-by $(or $(GROUP),tag:Component) --months $(or $(MONTHS),3))
+
+tag-check: ## Fail if the lab Terraform plan has AWS resources missing required tags
+	terraform -chdir=infra/envs/lab plan -out=tf.plan -input=false
+	terraform -chdir=infra/envs/lab show -json tf.plan > infra/envs/lab/plan.json
+	python3 finops/tag_check.py infra/envs/lab/plan.json
+
+finops-test: ## Unit-test the showback, Cost Explorer and tag-check scripts
+	python3 -m pytest -q finops/tests
+
+opencost: ## Install OpenCost on the cluster, reading the kps Prometheus
+	helm repo add opencost https://opencost.github.io/opencost-helm-chart >/dev/null
+	helm repo update >/dev/null
+	helm upgrade --install opencost opencost/opencost -n opencost --create-namespace -f finops/opencost/values.yaml --wait
+
+opencost-ui: ## Port-forward OpenCost (UI http://localhost:9090, API http://localhost:9003)
+	kubectl -n opencost port-forward svc/opencost 9003 9090

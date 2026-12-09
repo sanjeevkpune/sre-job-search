@@ -1,0 +1,33 @@
+# OpenCost on the lab cluster, reading the kube-prometheus-stack Prometheus (release "kps").
+#   make opencost        # installs it
+#   make opencost-ui     # http://localhost:9090 (UI) and http://localhost:9003 (API)
+#
+# Why both OpenCost and our own recording rules (shop-cost.yml)?
+#   - OpenCost knows real node prices (AWS pricing API, Spot feed) and every namespace.
+#   - Our rules are 60 lines you can read, unit-test with promtool and alert on.
+#   They should agree within ~10-20% for the shop namespace. If they do not, the
+#   docs/week-09 troubleshooting guide walks through why.
+opencost:
+  exporter:
+    defaultClusterId: sre-lab
+    # On EKS OpenCost reads on-demand prices from the public AWS pricing API.
+    # For Spot prices it also needs the Spot data feed bucket (week 10).
+    resources:
+      requests: { cpu: 10m, memory: 55Mi }
+      limits: { memory: 1Gi }
+  prometheus:
+    internal:
+      enabled: true
+      serviceName: kps-prometheus     # fullnameOverride: kps in kube-prometheus-stack-values.yaml
+      namespaceName: monitoring
+      port: 9090
+  metrics:
+    serviceMonitor:
+      enabled: true                   # kps scrapes OpenCost's own metrics (node_total_hourly_cost, ...)
+      additionalLabels:
+        release: kps
+  ui:
+    enabled: true
+    resources:
+      requests: { cpu: 10m, memory: 55Mi }
+      limits: { memory: 1Gi }

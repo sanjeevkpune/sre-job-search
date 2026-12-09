@@ -49,5 +49,6 @@ module "eks" {
 
   tags = {
     "karpenter.sh/discovery" = var.cluster_name
+    Component                = "cluster" # week 9: split the bill by component
   }
 }

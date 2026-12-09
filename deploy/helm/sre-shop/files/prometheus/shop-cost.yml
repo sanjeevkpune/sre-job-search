@@ -1,0 +1,127 @@
+# Week 9: cost per microservice, in Prometheus.
+#
+# The same idea as OpenCost/Kubecost, small enough to read in five minutes:
+#   cost of a service = what it reserves (requests) or uses, whichever is higher
+#                       x unit price of CPU and memory
+#                     + its share of costs nobody owns (control plane, NAT, idle nodes)
+# Works on Kubernetes (requests from kube-state-metrics, usage from cAdvisor) and in
+# docker compose (usage from cAdvisor only: there are no requests, so allocated = used).
+#
+# Unit prices: a t3.large (2 vCPU, 8 GiB) costs $0.0896/h on-demand in ap-south-1 (Dec 2026).
+# Split like OpenCost does (CPU:RAM ≈ 7.5:1 per unit): 2 x 0.0291 + 8 x 0.0039 = $0.0894/h.
+# Update these when instance types, region or purchase options change (Spot, Savings Plans: week 10).
+groups:
+  - name: cost-prices.rules
+    rules:
+      - record: cost:price_cpu_core_hour:usd
+        expr: vector(0.0291)
+      - record: cost:price_memory_gib_hour:usd
+        expr: vector(0.0039)
+      # Costs no single service owns: EKS control plane $0.10/h + one NAT gateway (~$0.056/h,
+      # check the VPC pricing page for your region). Not idle node capacity: that is below.
+      - record: cost:shared_fixed:usd_per_hour
+        expr: vector(0.156)
+
+  - name: cost-allocation.rules
+    rules:
+      # --- usage (both environments) ------------------------------------------------
+      - record: service:cpu_usage:cores
+        expr: |
+          sum by (service) (
+            label_replace(rate(container_cpu_usage_seconds_total{namespace="shop", container=~"frontend|catalog|orders|incidentbot"}[5m]),
+                          "service", "$1", "container", "(.+)")
+          )
+          or
+          sum by (service) (
+            label_replace(rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service=~"frontend|catalog|orders|incidentbot|postgres"}[5m]),
+                          "service", "$1", "container_label_com_docker_compose_service", "(.+)")
+          )
+      - record: service:memory_usage:gib
+        expr: |
+          sum by (service) (
+            label_replace(container_memory_working_set_bytes{namespace="shop", container=~"frontend|catalog|orders|incidentbot"},
+                          "service", "$1", "container", "(.+)")
+          ) / 2^30
+          or
+          sum by (service) (
+            label_replace(container_memory_working_set_bytes{container_label_com_docker_compose_service=~"frontend|catalog|orders|incidentbot|postgres"},
+                          "service", "$1", "container_label_com_docker_compose_service", "(.+)")
+          ) / 2^30
+
+      # --- requests (Kubernetes only) -----------------------------------------------
+      - record: service:cpu_requests:cores
+        expr: |
+          sum by (service) (
+            label_replace(kube_pod_container_resource_requests{namespace="shop", resource="cpu"}, "service", "$1", "container", "(.+)")
+          )
+      - record: service:memory_requests:gib
+        expr: |
+          sum by (service) (
+            label_replace(kube_pod_container_resource_requests{namespace="shop", resource="memory"}, "service", "$1", "container", "(.+)")
+          ) / 2^30
+
+      # --- cost per hour ---------------------------------------------------------------
+      - record: service:cost_usage:usd_per_hour
+        expr: |
+          service:cpu_usage:cores * scalar(cost:price_cpu_core_hour:usd)
+          + on (service) service:memory_usage:gib * scalar(cost:price_memory_gib_hour:usd)
+      - record: service:cost_requests:usd_per_hour
+        expr: |
+          service:cpu_requests:cores * scalar(cost:price_cpu_core_hour:usd)
+          + on (service) service:memory_requests:gib * scalar(cost:price_memory_gib_hour:usd)
+      # max(requests, usage): you pay for what you reserve, and for bursts above it.
+      - record: service:cost_allocated:usd_per_hour
+        expr: |
+          (service:cost_requests:usd_per_hour >= on (service) service:cost_usage:usd_per_hour)
+          or service:cost_usage:usd_per_hour
+      # Reserved but unused: the first thing week 10 right-sizes.
+      - record: service:cost_idle:usd_per_hour
+        expr: clamp_min(service:cost_requests:usd_per_hour - on (service) service:cost_usage:usd_per_hour, 0)
+      # Shared costs spread in proportion to each service's allocated cost.
+      - record: service:cost_total:usd_per_hour
+        expr: |
+          service:cost_allocated:usd_per_hour
+          + service:cost_allocated:usd_per_hour / scalar(sum(service:cost_allocated:usd_per_hour))
+            * scalar(cost:shared_fixed:usd_per_hour)
+      - record: service:cost_total:usd_per_month
+        expr: service:cost_total:usd_per_hour * 730
+
+      # --- the rest of the bill (Kubernetes only) --------------------------------------
+      # What the worker nodes cost, priced with the same unit prices. Compare it with the sum
+      # of service costs: the gap is system pods, monitoring and unused node capacity. In a
+      # small lab this gap is most of the bill, which is the week 10 story.
+      - record: cost:node_capacity:usd_per_hour
+        expr: |
+          sum(kube_node_status_capacity{resource="cpu"}) * scalar(cost:price_cpu_core_hour:usd)
+          + sum(kube_node_status_capacity{resource="memory"}) / 2^30 * scalar(cost:price_memory_gib_hour:usd)
+      - record: cost:cluster_unallocated:usd_per_hour
+        expr: clamp_min(cost:node_capacity:usd_per_hour - scalar(sum(service:cost_allocated:usd_per_hour)), 0)
+
+  - name: cost-unit-economics.rules
+    rules:
+      # Unit cost: what one more order costs to serve. The number to show the business.
+      - record: cost:usd_per_1k_orders:1h
+        expr: |
+          sum(service:cost_total:usd_per_hour)
+          / (sum(rate(orders_total{result="placed"}[1h])) * 3600) * 1000
+      - record: cost:usd_per_1m_requests:1h
+        expr: |
+          sum(service:cost_total:usd_per_hour)
+          / (sum(rate(http_requests_total{service="frontend"}[1h])) * 3600) * 1e6
+
+  - name: cost.alerts
+    rules:
+      - alert: ShopUnitCostRegression
+        # Cost per order doubled against its own last week: a release got heavier, traffic
+        # dropped while capacity stayed, or someone scaled up and forgot. Not urgent, not ignorable.
+        expr: |
+          cost:usd_per_1k_orders:1h > 2 * avg_over_time(cost:usd_per_1k_orders:1h[7d])
+          and sum(rate(orders_total{result="placed"}[1h])) > 0.01
+        for: 2h
+        labels:
+          severity: ticket
+          team: shop
+        annotations:
+          summary: "Cost per 1,000 orders is {{ $value | printf \"%.2f\" }} USD, more than twice the 7-day average"
+          description: "Check the Cost dashboard: which service's cost rose, or did order volume fall? Compare requests vs usage (idle cost)."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopUnitCostRegression.md"

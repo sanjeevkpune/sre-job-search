@@ -93,6 +93,23 @@ jobs:
           python3 support/tickets/generate_tickets.py
           python3 support/tickets/analyze_tickets.py support/data/tickets.csv > /dev/null
 
+  finops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pytest ruff pyyaml
+      - run: ruff check finops
+      - name: Showback, Cost Explorer and tag-check tests
+        run: pytest -q finops/tests
+      - name: Reports render from the samples
+        run: |
+          python3 finops/showback.py --sample finops/samples/prometheus-snapshot.json > /dev/null
+          python3 finops/ce_report.py --sample finops/samples/ce-by-component.json > /dev/null
+      - name: OpenCost values are valid YAML
+        run: python3 -c "import yaml; yaml.safe_load(open('finops/opencost/values.yaml'))"
+
   chaos:
     runs-on: ubuntu-latest
     steps:

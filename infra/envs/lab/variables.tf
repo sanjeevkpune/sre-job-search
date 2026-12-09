@@ -72,3 +72,9 @@ variable "endpoint_public_access_cidrs" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "cost_center" {
+  description = "Who pays. Becomes the CostCenter tag on every resource (week 9)."
+  type        = string
+  default     = "sre-learning"
+}

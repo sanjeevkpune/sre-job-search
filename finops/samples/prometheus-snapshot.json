@@ -1,0 +1,259 @@
+{
+ "cpu_usage": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.034"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.012"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0.131"
+   ]
+  }
+ ],
+ "cpu_requests": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.1"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.1"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0.1"
+   ]
+  }
+ ],
+ "mem_usage": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.152"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.118"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0.201"
+   ]
+  }
+ ],
+ "mem_requests": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.1875"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.1875"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0.25"
+   ]
+  }
+ ],
+ "allocated": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.003641"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.003641"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0.004596"
+   ]
+  }
+ ],
+ "idle": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.002059"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.002832"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0"
+   ]
+  }
+ ],
+ "total": [
+  {
+   "metric": {
+    "service": "frontend"
+   },
+   "value": [
+    1765267200,
+    "0.051462"
+   ]
+  },
+  {
+   "metric": {
+    "service": "catalog"
+   },
+   "value": [
+    1765267200,
+    "0.051462"
+   ]
+  },
+  {
+   "metric": {
+    "service": "orders"
+   },
+   "value": [
+    1765267200,
+    "0.064955"
+   ]
+  }
+ ],
+ "shared": [
+  {
+   "metric": {},
+   "value": [
+    1765267200,
+    "0.156"
+   ]
+  }
+ ],
+ "per_1k_orders": [
+  {
+   "metric": {},
+   "value": [
+    1765267200,
+    "0.186532"
+   ]
+  }
+ ],
+ "per_1m_requests": [
+  {
+   "metric": {},
+   "value": [
+    1765267200,
+    "9.326583"
+   ]
+  }
+ ],
+ "orders_per_hour": [
+  {
+   "metric": {},
+   "value": [
+    1765267200,
+    "900"
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "metric": {},
+   "value": [
+    1765267200,
+    "0.1788"
+   ]
+  }
+ ],
+ "unallocated": [
+  {
+   "metric": {},
+   "value": [
+    1765267200,
+    "0.166922"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,66 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecr_repository.svc[\"catalog\"]",
+      "mode": "managed",
+      "type": "aws_ecr_repository",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "name": "sre-shop/catalog",
+          "tags": { "Component": "registry", "Service": "catalog" },
+          "tags_all": { "Component": "registry", "Service": "catalog", "Project": "sre-lab", "Environment": "lab", "Owner": "lab-owner", "ManagedBy": "terraform", "CostCenter": "sre-learning" }
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_instance.debug_box",
+      "mode": "managed",
+      "type": "aws_instance",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "instance_type": "t3.large",
+          "tags": { "Name": "debug" },
+          "tags_all": { "Name": "debug", "Project": "sre-lab", "Owner": "lab-owner" }
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket.scratch",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "change": {
+        "actions": ["update"],
+        "after": {
+          "bucket": "scratch",
+          "tags_all": { "Project": "sre-lab", "Environment": "Prod", "Owner": "lab-owner", "CostCenter": "sre-learning" }
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_iam_role_policy_attachment.nodes",
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "change": {
+        "actions": ["create"],
+        "after": { "role": "nodes", "policy_arn": "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy" },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_security_group.old",
+      "mode": "managed",
+      "type": "aws_security_group",
+      "change": {
+        "actions": ["delete"],
+        "after": null,
+        "after_unknown": {}
+      }
+    }
+  ]
+}
