@@ -67,3 +67,32 @@ groups:
         annotations:
           summary: "Product {{ $labels.product_id }} is out of stock"
           description: "Not an outage. Routed to the business team, not on-call."
+
+  - name: incident-tooling.alerts
+    rules:
+      - alert: IncidentBotDown
+        # The pager must not depend on itself: this alert is routed AROUND the bot
+        # (Alertmanager route `notify: fallback`) to a second channel (email/SMS in real life).
+        expr: up{job="incidentbot"} == 0
+        for: 2m
+        labels:
+          severity: page
+          notify: fallback
+          team: sre
+        annotations:
+          summary: "incident-bot is down: new pages will not create incidents"
+          description: "Alerts still reach the fallback receiver. Declare incidents by hand until the bot is back."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/IncidentBotDown.md"
+
+      - alert: IncidentUnacknowledged
+        # Escalation safety net: a SEV1/SEV2 nobody acknowledged in 15 minutes.
+        expr: sum(incidents_open{status="triggered", severity=~"SEV1|SEV2"}) > 0
+        for: 15m
+        labels:
+          severity: page
+          notify: fallback
+          team: sre
+        annotations:
+          summary: "{{ $value }} SEV1/SEV2 incident(s) not acknowledged for 15 minutes"
+          description: "Primary and secondary did not respond. Escalate to the engineering manager (see /oncall)."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/incident/playbook/incident-response-playbook.md#escalation"

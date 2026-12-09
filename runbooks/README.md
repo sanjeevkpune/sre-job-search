@@ -11,5 +11,7 @@ how to **stop the bleeding**, not how to find the root cause.
 | ShopDependencyFailing | ticket | [ShopDependencyFailing.md](ShopDependencyFailing.md) |
 | ShopCircuitBreakerOpen | ticket | [ShopCircuitBreakerOpen.md](ShopCircuitBreakerOpen.md) |
 | ShopNoOrdersDespiteTraffic | page | [ShopNoOrdersDespiteTraffic.md](ShopNoOrdersDespiteTraffic.md) |
+| IncidentBotDown | page (fallback route) | [IncidentBotDown.md](IncidentBotDown.md) |
+| IncidentUnacknowledged | page (fallback route) | [playbook: escalation](../incident/playbook/incident-response-playbook.md#escalation) |
 
 Template: [_template.md](_template.md). Week 7 adds incident-process runbooks.

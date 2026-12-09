@@ -56,3 +56,36 @@ tests:
               summary: "orders -> catalog circuit breaker is open"
               description: "Calls to catalog fail fast. Check the dependency's health and the retries_total rate."
               runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopCircuitBreakerOpen.md"
+
+  - name: unacknowledged SEV1/SEV2 escalates after 15 minutes
+    interval: 1m
+    input_series:
+      - series: 'incidents_open{job="incidentbot",severity="SEV2",status="triggered"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: IncidentUnacknowledged
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: IncidentUnacknowledged
+        exp_alerts:
+          - exp_labels: { severity: page, notify: fallback, team: sre }
+            exp_annotations:
+              summary: "1 SEV1/SEV2 incident(s) not acknowledged for 15 minutes"
+              description: "Primary and secondary did not respond. Escalate to the engineering manager (see /oncall)."
+              runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/incident/playbook/incident-response-playbook.md#escalation"
+
+  - name: incident bot down pages through the fallback route
+    interval: 1m
+    input_series:
+      - series: 'up{job="incidentbot",instance="incidentbot:8080"}'
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: IncidentBotDown
+        exp_alerts:
+          - exp_labels: { severity: page, notify: fallback, team: sre, job: incidentbot, instance: "incidentbot:8080" }
+            exp_annotations:
+              summary: "incident-bot is down: new pages will not create incidents"
+              description: "Alerts still reach the fallback receiver. Declare incidents by hand until the bot is back."
+              runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/IncidentBotDown.md"

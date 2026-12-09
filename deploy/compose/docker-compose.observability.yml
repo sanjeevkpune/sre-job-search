@@ -38,8 +38,23 @@ services:
       - ../../observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports: ["9093:9093"]
 
+  incidentbot:
+    # Week 7: turns pages into incidents (http://localhost:8090/incidents, /docs for the API).
+    build: { context: ../../apps, dockerfile: Dockerfile, args: { SERVICE: incidentbot } }
+    image: sre-shop/incidentbot:local
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: INFO
+      DATABASE_URL: sqlite:////data/incidents.db
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # SLACK_WEBHOOK_URL: https://hooks.slack.com/services/...   # optional: real chat messages
+    volumes:
+      - incidents:/data
+    ports: ["8090:8080"]
+
   alert-sink:
     # Prints every webhook it receives: see what Alertmanager sends.
+    # Week 7: stands in for the fallback channel (email/SMS) and the ticket queue.
     image: mendhak/http-https-echo:37
     environment: { HTTP_PORT: 8080, LOG_IGNORE_PATH: /healthz }
 
@@ -113,5 +128,6 @@ services:
     depends_on: [frontend]
 
 volumes:
+  incidents:
   tempo-data:
   loki-data:

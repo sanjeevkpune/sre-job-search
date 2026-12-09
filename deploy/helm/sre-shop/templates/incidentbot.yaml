@@ -1,0 +1,85 @@
+{{- /* Week 7: incident-bot. Alertmanager (kube-prometheus-stack) posts pages to
+       http://incidentbot.<namespace>.svc/webhook/alertmanager */ -}}
+{{- if .Values.incidentBot.enabled }}
+{{- $ib := .Values.incidentBot }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incidentbot
+  labels:
+    app: incidentbot
+    {{- include "sre-shop.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: incidentbot }
+  template:
+    metadata:
+      labels:
+        app: incidentbot
+        {{- include "sre-shop.labels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: incidentbot
+          image: {{ include "sre-shop.image" (dict "root" . "name" "incidentbot") }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - { name: APP_VERSION, value: {{ .Values.global.imageTag | quote }} }
+            {{- with .Values.tracing.otlpEndpoint }}
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }} }
+            {{- end }}
+            {{- if $ib.slackWebhookSecret }}
+            - name: SLACK_WEBHOOK_URL
+              valueFrom: { secretKeyRef: { name: {{ $ib.slackWebhookSecret }}, key: url } }
+            {{- end }}
+          # Incidents live in the shop's PostgreSQL (own tables). The incident record must
+          # survive pod restarts: it is evidence for the postmortem.
+          envFrom:
+            - secretRef: { name: {{ $ib.databaseSecret }} }
+          resources:
+            requests: { cpu: 20m, memory: 96Mi }
+            limits: { memory: 192Mi }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incidentbot
+  labels:
+    app: incidentbot
+    {{- include "sre-shop.labels" . | nindent 4 }}
+spec:
+  selector: { app: incidentbot }
+  ports: [{ name: http, port: 80, targetPort: http }]
+{{- if .Values.monitoring.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: incidentbot
+  labels:
+    {{- include "sre-shop.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.prometheusRelease }}
+spec:
+  selector: { matchLabels: { app: incidentbot } }
+  endpoints: [{ port: http, path: /metrics, interval: 30s }]
+  jobLabel: app
+{{- end }}
+{{- end }}

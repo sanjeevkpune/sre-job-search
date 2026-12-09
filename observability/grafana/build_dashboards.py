@@ -190,9 +190,37 @@ def slo_dashboard() -> dict:
     return dashboard("sre-shop-slo", "sre-shop / SLOs and error budgets", panels, [slo_var], ["sre-shop", "slo"])
 
 
+def incidents_dashboard() -> dict:
+    """Week 7: incident-bot metrics. MTTA/MTTM are lagging indicators: review them monthly."""
+    lay = Layout()
+    panels = [
+        row(lay, "Now"),
+        stat(lay, "Open SEV1", 'sum(incidents_open{severity="SEV1"}) or vector(0)', w=6,
+             thresholds=[("green", None), ("red", 1)]),
+        stat(lay, "Open SEV2", 'sum(incidents_open{severity="SEV2"}) or vector(0)', w=6,
+             thresholds=[("green", None), ("orange", 1)]),
+        stat(lay, "Open SEV3/4", 'sum(incidents_open{severity=~"SEV3|SEV4"}) or vector(0)', w=6),
+        stat(lay, "Incidents (7d)", "sum(increase(incidents_total[7d])) or vector(0)", w=6),
+        row(lay, "Response"),
+        timeseries(lay, "Median time to acknowledge (by severity)", [
+            target("histogram_quantile(0.5, sum by (le, severity) (rate(incident_time_to_acknowledge_seconds_bucket[7d])))",
+                   "{{severity}}")], "s", desc="Paging works when this is minutes, not tens of minutes."),
+        timeseries(lay, "Median time to mitigate (by severity)", [
+            target("histogram_quantile(0.5, sum by (le, severity) (rate(incident_time_to_mitigate_seconds_bucket[7d])))",
+                   "{{severity}}")], "s", desc="From impact start (first alert's startsAt) to mitigation."),
+        timeseries(lay, "Alert notifications by outcome", [
+            target("sum by (outcome) (rate(incident_alerts_total[15m]))", "{{outcome}}")], "reqps",
+            desc="duplicate/correlated = noise the bot absorbed instead of paging again."),
+        timeseries(lay, "Incidents declared", [
+            target("sum by (severity, source) (increase(incidents_total[1h]))", "{{severity}} {{source}}")], "short"),
+    ]
+    return dashboard("sre-shop-incidents", "sre-shop / Incidents", panels, [], ["sre-shop", "incidents"])
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    dashboards = {"shop-overview.json": overview(), "shop-service-detail.json": service_detail(), "shop-slo.json": slo_dashboard()}
+    dashboards = {"shop-overview.json": overview(), "shop-service-detail.json": service_detail(), "shop-slo.json": slo_dashboard(),
+                  "shop-incidents.json": incidents_dashboard()}
     for name, dash in dashboards.items():
         (OUT / name).write_text(json.dumps(dash, indent=2) + "\n")
         print(f"wrote {OUT / name}")

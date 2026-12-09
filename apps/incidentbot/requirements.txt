@@ -1,0 +1,12 @@
+fastapi==0.118.0
+uvicorn[standard]==0.37.0
+httpx==0.28.1
+SQLAlchemy==2.0.43
+psycopg[binary]==3.2.10
+prometheus-client==0.23.1
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1
+opentelemetry-instrumentation-fastapi==0.67b1
+opentelemetry-instrumentation-httpx==0.67b1
+opentelemetry-instrumentation-sqlalchemy==0.67b1
+PyYAML==6.0.3

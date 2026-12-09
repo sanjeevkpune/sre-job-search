@@ -29,10 +29,18 @@ alertmanager:
       routes:
         - matchers: [alertname="Watchdog"]   # always-firing heartbeat: proves the pipeline works
           receiver: "null"
+        - matchers: [notify="fallback"]     # alerts about the bot itself go around it
+          receiver: "null"                  # real life: email/SMS/PagerDuty here
         - matchers: [severity=~"page|critical"]
-          receiver: "null"     # week 7 replaces this with the incident bot webhook
+          receiver: incidentbot
+          group_wait: 10s
+          repeat_interval: 1h
     receivers:
       - name: "null"
+      - name: incidentbot
+        webhook_configs:
+          - url: http://incidentbot.shop.svc:80/webhook/alertmanager
+            send_resolved: true
 
 grafana:
   adminPassword: admin-lab-only

@@ -1,0 +1,7 @@
+{"version":"4","groupKey":"{}/{severity=\"page\"}:{alertname=\"SLOErrorBudgetBurn\", service=\"orders\"}","status":"firing","receiver":"oncall-page",
+ "groupLabels":{"alertname":"SLOErrorBudgetBurn","service":"orders"},
+ "commonLabels":{"alertname":"SLOErrorBudgetBurn","severity":"page","service":"orders","slo":"checkout-availability","long_window":"1h"},
+ "commonAnnotations":{},"externalURL":"http://alertmanager:9093",
+ "alerts":[{"status":"firing","fingerprint":"a1b2c3","labels":{"alertname":"SLOErrorBudgetBurn","severity":"page","service":"orders","slo":"checkout-availability","long_window":"1h"},
+   "annotations":{"summary":"checkout-availability is burning error budget 14.4x too fast","runbook_url":"https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/SLOBurnRate.md"},
+   "startsAt":"2026-12-09T15:40:00Z","endsAt":"0001-01-01T00:00:00Z","generatorURL":"http://prometheus:9090/graph"}]}

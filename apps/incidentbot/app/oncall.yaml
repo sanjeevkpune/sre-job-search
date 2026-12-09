@@ -1,0 +1,17 @@
+# On-call schedule for the shop team (example names). Weekly rotation, handover Monday 09:00 IST.
+# The bot uses it to pick the incident commander and the escalation target.
+rotation:
+  name: shop-primary
+  start: "2026-01-05T09:00:00+05:30"
+  shift_days: 7
+  members: [asha, ben, chen, divya, emre]
+
+# Swaps and holidays win over the rotation.
+overrides:
+  - { user: chen, role: primary, start: "2026-12-24T09:00:00+05:30", end: "2026-12-26T09:00:00+05:30", reason: "swap with ben (holiday)" }
+
+# Not acknowledged after N minutes -> notify the next level.
+escalation:
+  - { after_minutes: 0, notify: primary }
+  - { after_minutes: 5, notify: secondary }
+  - { after_minutes: 15, notify: engineering-manager }

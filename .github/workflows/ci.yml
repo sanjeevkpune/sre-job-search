@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [catalog, orders, frontend]
+        service: [catalog, orders, frontend, incidentbot]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -68,7 +68,7 @@ jobs:
       id-token: write          # lets the job request a GitHub OIDC token for AWS
     strategy:
       matrix:
-        service: [catalog, orders, frontend]
+        service: [catalog, orders, frontend, incidentbot]
     env:
       PUSH: ${{ github.event_name == 'push' && vars.AWS_ROLE_ARN != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/week-')) }}
     steps:

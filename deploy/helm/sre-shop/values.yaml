@@ -53,6 +53,12 @@ resilience:
     targetCPU: 70
   topologySpread: true
 
+# Week 7: incident-bot (Alertmanager webhook -> incidents, on-call, postmortem drafts).
+incidentBot:
+  enabled: false
+  databaseSecret: orders-db     # Secret with DATABASE_URL (lab: the chart's PostgreSQL)
+  slackWebhookSecret: ""        # optional Secret name with key `url` (Slack incoming webhook)
+
 # Prometheus Operator objects (ServiceMonitor, PrometheusRule, dashboards ConfigMap).
 # Needs kube-prometheus-stack installed first (make monitoring).
 monitoring:

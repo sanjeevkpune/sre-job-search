@@ -1,6 +1,8 @@
 # Alertmanager: groups, deduplicates, silences and routes alerts.
-# Local stack: every alert goes to "alert-sink", a container that prints what it
-# receives (docker compose logs -f alert-sink). Week 7 points this at the incident bot.
+# Week 7: pages go to the incident bot (incidents, on-call, timeline). Alerts about the
+# incident tooling itself go AROUND the bot to a fallback channel: a pager must never
+# depend only on itself. alert-sink prints what it receives and stands in for email/SMS
+# and the ticket queue (docker compose logs -f alert-sink).
 global:
   resolve_timeout: 5m
 
@@ -11,8 +13,12 @@ route:
   group_interval: 5m       # how often to send updates for a group
   repeat_interval: 4h      # re-notify if still firing
   routes:
+    - matchers: [notify="fallback"]          # first: tooling alerts never go through the bot
+      receiver: fallback
+      repeat_interval: 30m
     - matchers: [severity="page"]
       receiver: oncall-page
+      group_wait: 10s                        # pages: don't wait long to batch
       repeat_interval: 1h
     - matchers: [severity="ticket"]
       receiver: oncall-ticket
@@ -32,7 +38,14 @@ receivers:
       - url: http://alert-sink:8080/default
   - name: oncall-page
     webhook_configs:
-      - url: http://alert-sink:8080/page
+      - url: http://incidentbot:8080/webhook/alertmanager
+        send_resolved: true                  # lets the bot record "alerts cleared"
+        max_alerts: 20
+      - url: http://alert-sink:8080/page     # copy, so you can see the raw payload
+        send_resolved: true
+  - name: fallback
+    webhook_configs:
+      - url: http://alert-sink:8080/fallback
         send_resolved: true
   - name: oncall-ticket
     webhook_configs:

@@ -51,6 +51,19 @@ jobs:
       - name: SLO unit tests
         run: pytest -q slo/tests
 
+  alertmanager:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Config is valid and alerts route where we expect
+        run: |
+          am() { docker run --rm -v "$PWD/observability/alertmanager:/c:ro" --entrypoint amtool prom/alertmanager:v0.35.1 "$@"; }
+          am check-config /c/alertmanager.yml
+          am config routes test --config.file=/c/alertmanager.yml --verify.receivers=oncall-page severity=page alertname=ShopServiceDown
+          am config routes test --config.file=/c/alertmanager.yml --verify.receivers=fallback severity=page alertname=IncidentBotDown notify=fallback
+          am config routes test --config.file=/c/alertmanager.yml --verify.receivers=oncall-ticket severity=ticket
+          am config routes test --config.file=/c/alertmanager.yml --verify.receivers=null severity=info
+
   chaos:
     runs-on: ubuntu-latest
     steps:

@@ -11,3 +11,5 @@ tracing:
 resilience:
   autoscaling:
     enabled: true
+incidentBot:
+  enabled: true

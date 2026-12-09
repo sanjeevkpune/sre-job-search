@@ -11,7 +11,8 @@ CLUSTER     ?= sre-lab
         obs-up obs-down load monitoring grafana dashboards rules-test \
         logging-tracing fault fault-clear \
         slo slo-test budget \
-        chaos chaos-dry chaos-test chaos-mesh fis-start
+        chaos chaos-dry chaos-test chaos-mesh fis-start \
+        incidents incident-drill oncall am-test
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -72,7 +73,7 @@ validate: ## Validate Terraform without a backend
 	cd $(LAB_DIR) && terraform init -backend=false -input=false >/dev/null && terraform validate
 
 # ---------------------------------------------------------------- week 2: the shop
-SERVICES := catalog orders frontend
+SERVICES := catalog orders frontend incidentbot
 VENV     ?= .venv
 
 $(VENV)/bin/python:
@@ -192,3 +193,20 @@ chaos-mesh: ## Install Chaos Mesh on the cluster and allow experiments in namesp
 fis-start: ## Start the AWS FIS node-termination experiment (needs enable_fis=true applied)
 	aws fis start-experiment --region $(REGION) \
 	  --experiment-template-id $$(terraform -chdir=$(LAB_DIR) output -raw fis_node_termination_template_id)
+
+# ---------------------------------------------------------------- week 7: incident management
+incidents: ## List incidents from the local incident-bot (http://localhost:8090)
+	python3 scripts/inc.py list
+
+oncall: ## Who is on call now
+	python3 scripts/inc.py oncall
+
+incident-drill: ## End-to-end drill: fault -> page -> incident (then follow the printed steps)
+	./scripts/incident-drill.sh start
+
+AMTOOL ?= amtool
+am-test: ## Check Alertmanager config and routing (needs amtool on PATH)
+	$(AMTOOL) check-config observability/alertmanager/alertmanager.yml
+	$(AMTOOL) config routes test --config.file=observability/alertmanager/alertmanager.yml --verify.receivers=oncall-page severity=page alertname=ShopServiceDown
+	$(AMTOOL) config routes test --config.file=observability/alertmanager/alertmanager.yml --verify.receivers=fallback severity=page notify=fallback
+	$(AMTOOL) config routes test --config.file=observability/alertmanager/alertmanager.yml --verify.receivers=oncall-ticket severity=ticket

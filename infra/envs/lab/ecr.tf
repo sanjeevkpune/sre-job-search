@@ -1,6 +1,6 @@
 # One ECR repository per service. Images are tagged with the git SHA (immutable).
 locals {
-  services = ["frontend", "catalog", "orders"]
+  services = ["frontend", "catalog", "orders", "incidentbot"]
 }
 
 resource "aws_ecr_repository" "svc" {
