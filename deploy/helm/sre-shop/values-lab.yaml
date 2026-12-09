@@ -13,3 +13,7 @@ resilience:
     enabled: true
 incidentBot:
   enabled: true
+  remediation:
+    enabled: true
+    dryRun: false
+    kubernetes: true

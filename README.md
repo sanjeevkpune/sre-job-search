@@ -26,7 +26,7 @@ make help
 | 5 | `week-05` | SLIs, SLOs, error budgets, burn-rate alerts | SLO doc for 2 services + burn-rate alerts | [docs/week-05](docs/week-05/README.md) |
 | 6 | `week-06` | Resilience patterns and chaos engineering | chaos experiment report | [docs/week-06](docs/week-06/README.md) |
 | 7 | `week-07` | Incident management, on-call, postmortems | incident response playbook | [docs/week-07](docs/week-07/README.md) |
-| 8 | `week-08` | Production support operating model (ITIL, runbooks, automation) | support operating model | `docs/week-08` |
+| 8 | `week-08` | Production support operating model (ITIL, runbooks, automation) | support operating model | [docs/week-08](docs/week-08/README.md) |
 | 9 | `week-09` | Cost visibility: tagging, CUR, OpenCost, budgets | cost per microservice dashboard | `docs/week-09` |
 | 10 | `week-10` | Cost optimisation: Karpenter, Spot, Graviton, right-sizing | before/after cost report (30 %+ cut) | `docs/week-10` |
 | 11 | `week-11` | AIOps and LLM basics: anomaly detection, alert correlation, summaries | prompt library for support work | `docs/week-11` |

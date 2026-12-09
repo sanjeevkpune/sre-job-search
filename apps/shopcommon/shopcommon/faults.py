@@ -22,14 +22,19 @@ import os
 import random
 
 from fastapi import APIRouter, Header, HTTPException
+from prometheus_client import Gauge
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from .metrics import route_template
+from .metrics import get_metrics, route_template
 
 log = logging.getLogger("faults")
+# Week 8: a fault left on after a drill is a real incident waiting to happen.
+# Alert ShopFaultInjectionLeftOn watches this; the incident bot can clear it automatically.
+FAULT_ACTIVE = Gauge("fault_injection_active", "1 while injected faults are configured",
+                     registry=get_metrics().registry)
 
 
 class FaultConfig(BaseModel):
@@ -74,6 +79,7 @@ class FaultMiddleware(BaseHTTPMiddleware):
 
 def install_faults(app) -> dict:
     holder = {"config": FaultConfig.from_env()}
+    FAULT_ACTIVE.set(1 if holder["config"].active else 0)
     if holder["config"].active:
         log.warning("fault injection active at start-up", extra=holder["config"].model_dump())
     app.add_middleware(FaultMiddleware, holder=holder)
@@ -94,6 +100,7 @@ def install_faults(app) -> dict:
     def set_faults(cfg: FaultConfig, x_admin_token: str | None = Header(None)):
         check(x_admin_token)
         holder["config"] = cfg
+        FAULT_ACTIVE.set(1 if cfg.active else 0)
         log.warning("fault injection changed", extra=cfg.model_dump())
         return cfg
 
@@ -101,6 +108,7 @@ def install_faults(app) -> dict:
     def clear_faults(x_admin_token: str | None = Header(None)):
         check(x_admin_token)
         holder["config"] = FaultConfig()
+        FAULT_ACTIVE.set(0)
         log.warning("fault injection cleared")
         return holder["config"]
 

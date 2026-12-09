@@ -73,8 +73,10 @@ def test_injected_errors_and_admin_api(monkeypatch):
     assert c.get("/products").status_code == 500          # matching route fails
     assert c.get("/products/p-100").status_code == 200    # other routes unaffected
     assert c.get("/healthz").status_code == 200           # probes never affected
+    assert "fault_injection_active 1.0" in c.get("/metrics").text
     c.delete("/admin/faults", headers={"x-admin-token": "t0k"})
     assert c.get("/products").status_code == 200
+    assert "fault_injection_active 0.0" in c.get("/metrics").text
 
 
 def test_injected_latency(monkeypatch):

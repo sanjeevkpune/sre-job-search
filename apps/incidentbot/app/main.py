@@ -32,6 +32,7 @@ from . import documents
 from .db import Incident, TimelineEvent, aware, db_ok, make_engine, make_session_factory, now
 from .notify import Notifier, format_message
 from .policy import SEVERITIES, Schedule, classify, higher
+from .remediation import Remediator
 
 SERVICE = "incidentbot"
 VERSION = os.getenv("APP_VERSION", "dev")
@@ -45,6 +46,7 @@ ALERTS = Counter("incident_alerts_total", "Alert notifications received", ["outc
 _BUCKETS = (60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 43200, 86400)
 TTA = Histogram("incident_time_to_acknowledge_seconds", "Declared -> acknowledged", ["severity"],
                 buckets=_BUCKETS, registry=_reg)
+REMEDIATIONS = Counter("remediation_attempts_total", "Auto-remediation decisions", ["rule", "result"], registry=_reg)
 TTM = Histogram("incident_time_to_mitigate_seconds", "Impact start -> mitigated", ["severity"],
                 buckets=_BUCKETS, registry=_reg)
 
@@ -88,11 +90,13 @@ def _parse_ts(value: str | None) -> datetime | None:
 
 
 def create_app(database_url: str | None = None, schedule: Schedule | None = None,
-               notifier: Notifier | None = None, clock=now) -> FastAPI:
+               notifier: Notifier | None = None, clock=now, remediator: Remediator | None = None) -> FastAPI:
     engine = make_engine(database_url or env("DATABASE_URL", "sqlite:///./incidents.db"))
     Session = make_session_factory(engine)
     schedule = schedule or Schedule.load(env("ONCALL_SCHEDULE", str(Path(__file__).with_name("oncall.yaml"))))
     notifier = notifier or Notifier(env("SLACK_WEBHOOK_URL"))
+    remediator = remediator or Remediator.load(env("REMEDIATION_RULES", str(Path(__file__).with_name("remediation.yaml"))),
+                                               clock=clock)
 
     app = FastAPI(title="incident-bot", version=VERSION)
     app.state.notifier = notifier
@@ -294,6 +298,48 @@ def create_app(database_url: str | None = None, schedule: Schedule | None = None
     def postmortem(incident_id: int) -> str:
         with Session() as session:
             return documents.postmortem(get(session, incident_id), datetime.now(UTC))
+
+    # ------------------------------------------------------------------ runbook automation
+    def audit(attempt) -> dict:
+        """Metric + chat + timeline of a related open incident, for every decision."""
+        REMEDIATIONS.labels(attempt.rule, attempt.result).inc()
+        d = attempt.to_dict()
+        with Session() as session:
+            inc = None
+            if d["service"]:
+                inc = session.scalars(select(Incident).where(Incident.status != "resolved",
+                                                             Incident.service == d["service"])
+                                      .order_by(Incident.id.desc())).first()
+            if inc:
+                who = attempt.approved_by or "remediation"
+                add_event(inc, "action", f"Auto-remediation {attempt.rule}: {attempt.result} ({attempt.detail})", who)
+                session.commit()
+                d["incident"] = inc.ref
+        if attempt.result in ("executed", "failed", "needs-approval", "blocked"):
+            notifier.send(f":robot_face: remediation *{attempt.rule}* on {attempt.target}: *{attempt.result}*"
+                          f" - {attempt.detail}" + (f" (approve: inc.py approve {attempt.id})"
+                                                     if attempt.result == "needs-approval" else ""))
+        return d
+
+    @app.post("/webhook/remediation")
+    def remediation_webhook(payload: dict) -> list[dict]:
+        """Alertmanager receiver for alerts labelled `remediation`. Resolved alerts do nothing."""
+        out = []
+        for alert in payload.get("alerts", []):
+            if alert.get("status") == "firing":
+                out += [audit(a) for a in remediator.handle(alert.get("labels", {}))]
+        return out
+
+    @app.get("/remediations")
+    def remediations() -> list[dict]:
+        return [a.to_dict() for a in reversed(remediator.history)]
+
+    @app.post("/remediations/{attempt_id}/approve")
+    def approve(attempt_id: str, body: Actor) -> dict:
+        try:
+            return audit(remediator.approve(attempt_id, body.by))
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.get("/oncall")
     def oncall() -> dict:

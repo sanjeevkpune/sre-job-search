@@ -51,6 +51,21 @@ jobs:
       - name: SLO unit tests
         run: pytest -q slo/tests
 
+  prometheus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: promtool check + unit tests for all rules
+        run: |
+          pt() { docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint promtool prom/prometheus:v3.16.0 "$@"; }
+          pt check rules deploy/helm/sre-shop/files/prometheus/*.yml
+          for t in observability/prometheus/tests/*.test.yml; do pt test rules "$t"; done
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - name: Every alert has a valid runbook (week 8)
+        run: python3 scripts/lint_runbooks.py
+
   alertmanager:
     runs-on: ubuntu-latest
     steps:
@@ -63,6 +78,20 @@ jobs:
           am config routes test --config.file=/c/alertmanager.yml --verify.receivers=fallback severity=page alertname=IncidentBotDown notify=fallback
           am config routes test --config.file=/c/alertmanager.yml --verify.receivers=oncall-ticket severity=ticket
           am config routes test --config.file=/c/alertmanager.yml --verify.receivers=null severity=info
+
+  support:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pytest
+      - name: SLA clock and ticket analytics tests
+        run: pytest -q support/tests
+      - name: Report regenerates
+        run: |
+          python3 support/tickets/generate_tickets.py
+          python3 support/tickets/analyze_tickets.py support/data/tickets.csv > /dev/null
 
   chaos:
     runs-on: ubuntu-latest

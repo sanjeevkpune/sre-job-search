@@ -46,6 +46,7 @@ services:
     environment:
       LOG_LEVEL: INFO
       DATABASE_URL: sqlite:////data/incidents.db
+      ADMIN_TOKEN: drill-token        # week 8: lets auto-remediation clear forgotten faults
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       # SLACK_WEBHOOK_URL: https://hooks.slack.com/services/...   # optional: real chat messages
     volumes:

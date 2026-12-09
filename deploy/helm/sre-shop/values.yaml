@@ -58,6 +58,10 @@ incidentBot:
   enabled: false
   databaseSecret: orders-db     # Secret with DATABASE_URL (lab: the chart's PostgreSQL)
   slackWebhookSecret: ""        # optional Secret name with key `url` (Slack incoming webhook)
+  remediation:                  # week 8: runbook automation (apps/incidentbot/app/remediation.yaml)
+    enabled: true               # kill switch
+    dryRun: false
+    kubernetes: false           # true = ServiceAccount token + Role to restart/scale shop Deployments
 
 # Prometheus Operator objects (ServiceMonitor, PrometheusRule, dashboards ConfigMap).
 # Needs kube-prometheus-stack installed first (make monitoring).

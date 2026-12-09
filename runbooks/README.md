@@ -11,7 +11,14 @@ how to **stop the bleeding**, not how to find the root cause.
 | ShopDependencyFailing | ticket | [ShopDependencyFailing.md](ShopDependencyFailing.md) |
 | ShopCircuitBreakerOpen | ticket | [ShopCircuitBreakerOpen.md](ShopCircuitBreakerOpen.md) |
 | ShopNoOrdersDespiteTraffic | page | [ShopNoOrdersDespiteTraffic.md](ShopNoOrdersDespiteTraffic.md) |
+| ShopProductOutOfStock | info | [ShopProductOutOfStock.md](ShopProductOutOfStock.md) |
+| ShopFaultInjectionLeftOn | ticket, auto-remediated | [ShopFaultInjectionLeftOn.md](ShopFaultInjectionLeftOn.md) |
+| ShopMemoryNearLimit | ticket, restart needs approval | [ShopMemoryNearLimit.md](ShopMemoryNearLimit.md) |
+| _retired_ ShopHighErrorRate | (week 3-4) | [ShopHighErrorRate.md](ShopHighErrorRate.md) |
+| _retired_ ShopHighLatency | (week 3-4) | [ShopHighLatency.md](ShopHighLatency.md) |
 | IncidentBotDown | page (fallback route) | [IncidentBotDown.md](IncidentBotDown.md) |
 | IncidentUnacknowledged | page (fallback route) | [playbook: escalation](../incident/playbook/incident-response-playbook.md#escalation) |
 
 Template: [_template.md](_template.md). Week 7 adds incident-process runbooks.
+Week 8: `python3 scripts/lint_runbooks.py` (CI) checks every alert links to an existing runbook
+with the required sections, and that no runbook is orphaned.

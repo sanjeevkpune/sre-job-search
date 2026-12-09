@@ -29,6 +29,10 @@ alertmanager:
       routes:
         - matchers: [alertname="Watchdog"]   # always-firing heartbeat: proves the pipeline works
           receiver: "null"
+        - matchers: [remediation=~".+"]     # week 8: runbook automation gets a copy
+          receiver: remediation
+          group_by: [alertname, instance]
+          continue: true
         - matchers: [notify="fallback"]     # alerts about the bot itself go around it
           receiver: "null"                  # real life: email/SMS/PagerDuty here
         - matchers: [severity=~"page|critical"]
@@ -37,6 +41,9 @@ alertmanager:
           repeat_interval: 1h
     receivers:
       - name: "null"
+      - name: remediation
+        webhook_configs:
+          - url: http://incidentbot.shop.svc:80/webhook/remediation
       - name: incidentbot
         webhook_configs:
           - url: http://incidentbot.shop.svc:80/webhook/alertmanager

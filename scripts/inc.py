@@ -12,6 +12,8 @@
   inc.py resolve 1 --by you
   inc.py status-update 1 [--state Identified]
   inc.py postmortem 1 > incident/postmortems/2026-12-09-INC-0001.md
+  inc.py remediations                  # what the runbook automation did / proposes (week 8)
+  inc.py approve 3f9a2c1b --by you     # run a remediation that needs approval
 
 INCIDENT_BOT_URL overrides the address (e.g. a kubectl port-forward).
 """
@@ -62,6 +64,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("oncall")
+    sub.add_parser("remediations")
+    p = sub.add_parser("approve")
+    p.add_argument("attempt_id")
     p = sub.add_parser("list")
     p.add_argument("--open", action="store_true")
     p = sub.add_parser("declare")
@@ -106,6 +111,13 @@ def main() -> None:
     elif a.cmd == "status-update":
         u = call("GET", f"/incidents/{a.id}/status-update" + (f"?state={a.state}" if a.state else ""))
         print(f"[{u['state']}] {u['text']}" + ("" if u["public"] else "   (internal only: SEV3/4)"))
+    elif a.cmd == "remediations":
+        for r in call("GET", "/remediations"):
+            who = f" by {r['approved_by']}" if r["approved_by"] else ""
+            print(f"{r['at'][11:19]}  {r['id']}  {r['result']:<14} {r['rule']:<24} {r['target']}{who}  {r['detail']}")
+    elif a.cmd == "approve":
+        r = call("POST", f"/remediations/{a.attempt_id}/approve", {"by": a.by})
+        print(f"{r['rule']}: {r['result']} - {r['detail']}")
     elif a.cmd == "postmortem":
         print(call("GET", f"/incidents/{a.id}/postmortem", raw=True))
 

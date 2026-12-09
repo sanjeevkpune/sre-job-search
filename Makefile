@@ -12,7 +12,8 @@ CLUSTER     ?= sre-lab
         logging-tracing fault fault-clear \
         slo slo-test budget \
         chaos chaos-dry chaos-test chaos-mesh fis-start \
-        incidents incident-drill oncall am-test
+        incidents incident-drill oncall am-test \
+        runbook-lint sla tickets ticket-report
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -210,3 +211,16 @@ am-test: ## Check Alertmanager config and routing (needs amtool on PATH)
 	$(AMTOOL) config routes test --config.file=observability/alertmanager/alertmanager.yml --verify.receivers=oncall-page severity=page alertname=ShopServiceDown
 	$(AMTOOL) config routes test --config.file=observability/alertmanager/alertmanager.yml --verify.receivers=fallback severity=page notify=fallback
 	$(AMTOOL) config routes test --config.file=observability/alertmanager/alertmanager.yml --verify.receivers=oncall-ticket severity=ticket
+
+# ---------------------------------------------------------------- week 8: support operating model
+runbook-lint: ## Every alert links to an existing runbook with the required sections
+	python3 scripts/lint_runbooks.py
+
+sla: ## Business-hours SLA clock, e.g. make sla OPENED="2026-12-11 17:30" PRIORITY=P3
+	python3 support/sla.py "$(OPENED)" $(or $(PRIORITY),P3)
+
+tickets: ## Generate the synthetic 6-month ticket dataset (support/data/tickets.csv)
+	python3 support/tickets/generate_tickets.py
+
+ticket-report: ## Support KPIs, SLA attainment, Pareto and automation candidates -> support/reports/
+	python3 support/tickets/analyze_tickets.py support/data/tickets.csv --out support/reports/ticket-analysis.md

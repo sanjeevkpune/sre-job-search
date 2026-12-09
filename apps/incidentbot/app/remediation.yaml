@@ -1,0 +1,37 @@
+# Auto-remediation rules (week 8). Read apps/incidentbot/app/remediation.py for the guardrails.
+# An alert runs a rule only if it carries the label  remediation: "<rule name>"  AND matches `match`.
+enabled: true          # kill switch; REMEDIATION_ENABLED=false in the environment also disables
+dry_run: false         # REMEDIATION_DRY_RUN=true: decide and audit, but don't act
+
+# HTTP actions may only call these hosts (fnmatch patterns). Labels fill the URL, so without an
+# allowlist a wrong label could point the bot anywhere.
+allowed_hosts: ["catalog", "orders", "frontend", "*.shop.svc", "*.shop.svc.cluster.local", "10.*", "localhost"]
+
+rules:
+  - name: clear-forgotten-fault
+    description: Fault injection has been on for 30+ minutes; a drill was not cleaned up. Clearing it is always safe.
+    match: { alertname: ShopFaultInjectionLeftOn }
+    mode: auto
+    action:
+      type: http
+      method: DELETE
+      url: "http://{instance}/admin/faults"
+      headers: { x-admin-token: "${ADMIN_TOKEN}" }
+    max_per_hour: 3
+    cooldown_minutes: 10
+
+  - name: restart-on-memory-leak
+    description: Memory close to the limit for 15 minutes. A rolling restart buys time; the leak still needs a fix (ticket).
+    match: { alertname: ShopMemoryNearLimit }
+    mode: approval
+    action: { type: k8s_rollout_restart, namespace: shop, deployment: "{container}" }
+    max_per_hour: 1
+    cooldown_minutes: 60
+
+  - name: check-hpa-at-max
+    description: Latency budget burning.
+    match: { alertname: SLOErrorBudgetBurn, slo: shop-latency }
+    mode: suggest
+    action:
+      type: suggest
+      text: "Is the HPA at maxReplicas? kubectl -n shop get hpa. If CPU-bound and at max, raise maxReplicas (values-lab.yaml) or scale manually."

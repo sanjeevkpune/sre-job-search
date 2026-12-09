@@ -89,3 +89,21 @@ tests:
               summary: "incident-bot is down: new pages will not create incidents"
               description: "Alerts still reach the fallback receiver. Declare incidents by hand until the bot is back."
               runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/IncidentBotDown.md"
+
+  - name: fault left on for 30 minutes opens a remediation ticket
+    interval: 1m
+    input_series:
+      - series: 'fault_injection_active{job="catalog",instance="catalog:8080"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ShopFaultInjectionLeftOn
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: ShopFaultInjectionLeftOn
+        exp_alerts:
+          - exp_labels: { severity: ticket, team: shop, remediation: clear-forgotten-fault, job: catalog, instance: "catalog:8080" }
+            exp_annotations:
+              summary: "Fault injection on catalog (catalog:8080) has been active for 30 minutes"
+              description: "A drill or chaos experiment was not cleaned up. The incident bot clears it automatically; check /remediations."
+              runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopFaultInjectionLeftOn.md"

@@ -67,6 +67,39 @@ groups:
         annotations:
           summary: "Product {{ $labels.product_id }} is out of stock"
           description: "Not an outage. Routed to the business team, not on-call."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopProductOutOfStock.md"
+
+  - name: shop-operations.alerts
+    rules:
+      - alert: ShopFaultInjectionLeftOn
+        # Week 8 (toil): a drill or chaos run forgot to clear its fault. Auto-remediated by the
+        # incident bot (rule clear-forgotten-fault), which records what it did.
+        expr: fault_injection_active == 1
+        for: 30m                 # not min_over_time: that fires at once on a brand-new series
+        labels:
+          severity: ticket
+          team: shop
+          remediation: clear-forgotten-fault
+        annotations:
+          summary: "Fault injection on {{ $labels.job }} ({{ $labels.instance }}) has been active for 30 minutes"
+          description: "A drill or chaos experiment was not cleaned up. The incident bot clears it automatically; check /remediations."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopFaultInjectionLeftOn.md"
+
+      - alert: ShopMemoryNearLimit
+        # Kubernetes only (needs cAdvisor + kube-state-metrics from kube-prometheus-stack).
+        expr: |
+          max by (namespace, pod, container) (container_memory_working_set_bytes{namespace="shop", container=~"frontend|catalog|orders"})
+            / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace="shop", resource="memory"})
+            > 0.9
+        for: 15m
+        labels:
+          severity: ticket
+          team: shop
+          remediation: restart-on-memory-leak
+        annotations:
+          summary: "{{ $labels.pod }} uses {{ $value | humanizePercentage }} of its memory limit"
+          description: "OOM kill is likely soon. The incident bot proposes a rolling restart (needs approval); find the leak."
+          runbook_url: "https://github.com/sanjeevkpune/sre-job-search/blob/main/runbooks/ShopMemoryNearLimit.md"
 
   - name: incident-tooling.alerts
     rules:
