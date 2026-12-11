@@ -85,3 +85,7 @@ Burn rate    = observed error ratio / budget        1x = on track to spend exact
 - [troubleshooting.md](troubleshooting.md)
 
 **Next week:** spend the budget on purpose: resilience patterns and chaos experiments.
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
