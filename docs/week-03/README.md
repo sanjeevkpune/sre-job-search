@@ -107,3 +107,7 @@ On EKS the same rules and dashboards are delivered by the Helm chart as `Prometh
 - [troubleshooting.md](troubleshooting.md)
 
 **Next week:** metrics tell you *that* something is wrong. Logs and traces tell you *where* and *why*.
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
