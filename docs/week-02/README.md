@@ -138,3 +138,7 @@ The services are small on purpose. Over the next weeks you add metrics (3), trac
 - [troubleshooting.md](troubleshooting.md)
 
 **Next week:** each service exposes Prometheus metrics; you build the shop health dashboard and the first alerts.
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
