@@ -95,3 +95,7 @@ deploy/helm/sre-shop/values.yaml (requests, scheduling), templates/services.yaml
 Makefile (karpenter, rightsize, estimate, savings-report, nodes-sleep/wake; down cleans Karpenter nodes)
 scripts/cost-guard.sh (Karpenter instances)
 ```
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
