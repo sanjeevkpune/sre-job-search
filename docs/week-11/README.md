@@ -95,3 +95,7 @@ observability/prometheus/tests/anomaly.test.yml
 runbooks/ShopTrafficAnomaly.md, runbooks/README.md
 .github/workflows/validate.yml (aiops job), Makefile
 ```
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
