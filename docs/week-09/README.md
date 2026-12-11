@@ -115,3 +115,7 @@ infra/bootstrap/finops.tf                               anomaly detection, cost 
 infra/envs/lab/{providers,variables,vpc,eks,ecr}.tf     CostCenter + Component tags
 runbooks/ShopUnitCostRegression.md
 ```
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
