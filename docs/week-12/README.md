@@ -100,3 +100,7 @@ capstone/ ragbot.py eval_rag.py triage.py mcp_server.py mcp_smoke.py requirement
 docs/week-12/
 .github/workflows/validate.yml (capstone job), Makefile, deploy/helm/sre-shop/Chart.yaml, README.md
 ```
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
