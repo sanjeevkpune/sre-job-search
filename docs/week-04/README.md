@@ -107,3 +107,7 @@ This becomes a portfolio piece and a ready-made answer to "tell me about a time 
 - [troubleshooting.md](troubleshooting.md)
 
 **Next week:** turn "healthy" into numbers users agree with: SLIs, SLOs, error budgets and burn-rate alerts.
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
