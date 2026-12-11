@@ -89,3 +89,7 @@ deploy/helm/sre-shop/files/prometheus/shop-alerts.yml   ShopFaultInjectionLeftOn
 observability/alertmanager/alertmanager.yml remediation route
 runbooks/ (3 new), scripts/lint_runbooks.py, scripts/inc.py
 ```
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
