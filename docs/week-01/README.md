@@ -262,3 +262,7 @@
 - [troubleshooting.md](troubleshooting.md): 15 scenarios with symptoms, diagnosis and fix
 
 **Next week:** you replace the hello app with a real microservice shop, build it in GitHub Actions and deploy it with Argo CD.
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
