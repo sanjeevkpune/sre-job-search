@@ -112,3 +112,7 @@ deploy/helm/sre-shop/files/prometheus/shop-alerts.yml   ShopCircuitBreakerOpen
 chaos/                                       runner, experiments, Chaos Mesh, reports
 infra/envs/lab/fis.tf                        AWS FIS node termination template (enable_fis)
 ```
+
+## Command reference
+
+Every command used this week (Make targets, scripts, guides, tutorials, READMEs and CI), with what it does: [commands.md](commands.md).
